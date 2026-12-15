@@ -7,6 +7,7 @@ from harbor.models.trial.config import TaskConfig
 
 from arsenal.task_pipeline.domain import CandidateRef, SourceConfig
 from arsenal.task_pipeline.harbor.runtime import HarborRuntime
+from arsenal.task_pipeline.hygiene import validate_task
 from arsenal.task_pipeline.tree_manifest import tree_sha256
 
 
@@ -36,6 +37,7 @@ class HarborHubAdapter:
         if task.path is None:
             raise ValueError("Harbor task has no local path to materialize")
 
+        validate_task(task.path, candidate.task_id, self.config.leak_patterns)
         staged = destination / candidate.task_id
         staged.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(task.path, staged)

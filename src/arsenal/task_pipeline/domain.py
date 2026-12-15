@@ -50,6 +50,7 @@ class SourceConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sources: list[SourceDefinition]
+    leak_patterns: dict[str, str] = Field(default_factory=dict)
 
 
 def load_source_config(path: Path) -> SourceConfig:
