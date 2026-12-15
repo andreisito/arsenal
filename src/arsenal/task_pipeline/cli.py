@@ -1,3 +1,4 @@
+from itertools import islice
 from pathlib import Path
 from typing import Annotated
 
@@ -40,3 +41,21 @@ def list_sources(
             f"{candidate.provider}/{candidate.dataset}@{candidate.revision}"
             f"\t{candidate.task_id}\t{candidate.use_policy.value}"
         )
+
+
+@app.command("materialize")
+def materialize(
+    config: Annotated[
+        Path,
+        typer.Option("--config", exists=True, dir_okay=False),
+    ] = Path("config/sources.yaml"),
+    destination: Annotated[
+        Path,
+        typer.Option("--destination", file_okay=False),
+    ] = Path("staged"),
+    limit: Annotated[int, typer.Option("--limit", min=1)] = 1,
+) -> None:
+    """Materialize a bounded number of pinned Harbor tasks."""
+    adapter = HarborHubAdapter(load_source_config(config))
+    for candidate in islice(adapter.enumerate_candidates(), limit):
+        typer.echo(adapter.materialize(candidate, destination))
