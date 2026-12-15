@@ -1,4 +1,3 @@
-import hashlib
 import json
 import shutil
 from collections.abc import Iterable
@@ -8,6 +7,7 @@ from harbor.models.trial.config import TaskConfig
 
 from arsenal.task_pipeline.domain import CandidateRef, SourceConfig
 from arsenal.task_pipeline.harbor.runtime import HarborRuntime
+from arsenal.task_pipeline.tree_manifest import tree_sha256
 
 
 class HarborHubAdapter:
@@ -40,7 +40,7 @@ class HarborHubAdapter:
         staged.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(task.path, staged)
         manifest = candidate.model_dump(mode="json")
-        manifest["source_sha256"] = _tree_sha256(staged)
+        manifest["source_sha256"] = tree_sha256(staged)
         (staged.parent / f"{staged.name}.source-manifest.json").write_text(
             json.dumps(manifest, indent=2, sort_keys=True) + "\n"
         )
@@ -55,15 +55,6 @@ def _candidate(source, task: TaskConfig) -> CandidateRef:
         task_id=_task_id(task),
         use_policy=source.use_policy,
     )
-
-
-def _tree_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    for file_path in sorted(file for file in path.rglob("*") if file.is_file()):
-        digest.update(file_path.relative_to(path).as_posix().encode())
-        digest.update(b"\0")
-        digest.update(file_path.read_bytes())
-    return digest.hexdigest()
 
 
 def _task_id(task: TaskConfig) -> str:
