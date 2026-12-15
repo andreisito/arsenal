@@ -1,0 +1,106 @@
+version: 1
+kind: implementation-roadmap
+project: arsenal
+milestones:
+- id: stage1-task-pipeline
+  title: '[stage1][task-pipeline] Harbor task pipeline'
+  status: PLANNED
+  purpose: Build the local pipeline that ingests, normalizes, certifies, publishes, and exports Harbor-compatible
+    tasks.
+  required_stack:
+    rule: Use the listed stack for the responsibilities this PR touches. Inspect the named parent’s existing modules, tests and dependency pins (pyproject.toml and uv.lock when present). Reuse its interfaces and versions. If the task requires a substitution or a pin change, explain the conflict before changing it.
+    application: Python 3.12+ with uv and a committed lockfile, Typer CLI, Pydantic validation, YAML config and JSON exports.
+    execution: Finite local process with bounded asyncio workers. Use the pinned public Harbor Framework API and local Docker for certification.
+    storage: SQLite WAL for metadata and checkpoints, local content-addressed files for bundle bytes.
+    telemetry: OpenTelemetry instrumentation. The optional local Docker Compose profile uses the OTel Collector, Prometheus, Tempo and Grafana.
+  execution:
+    mode: personal_desktop_issue
+    coordinator: software_factory Desktop issue flow
+    worktree_scope: one worktree per issue
+    worker_scope: one worker for the complete issue stack
+    stack_delivery: joint Graphite review with one branch per stack item
+    runtime_report: .factory/runs/<run-id>/STACK_REPORT.md
+  features:
+  - id: source-ingestion-and-provenance
+    title: Pinned Harbor source ingestion
+    status: PLANNED
+    depends_on: []
+    likely_tech:
+    - Python 3.12
+    - uv
+    - Typer
+    - Pydantic
+    - Harbor Framework
+    - YAML
+    feature: .factory/features/source-ingestion-and-provenance/feature.md
+    issue: .factory/features/source-ingestion-and-provenance/issue.md
+  - id: durable-pipeline-state
+    title: Durable task lifecycle and resume
+    status: PLANNED
+    depends_on:
+    - source-ingestion-and-provenance
+    likely_tech:
+    - Python asyncio
+    - SQLite WAL
+    - filesystem locks
+    feature: .factory/features/durable-pipeline-state/feature.md
+    issue: .factory/features/durable-pipeline-state/issue.md
+  - id: task-normalization
+    title: Immutable task normalization and hygiene
+    status: PLANNED
+    depends_on:
+    - durable-pipeline-state
+    likely_tech:
+    - Python
+    - SHA-256
+    - local filesystem
+    feature: .factory/features/task-normalization/feature.md
+    issue: .factory/features/task-normalization/issue.md
+  - id: deterministic-certification
+    title: Profile-based deterministic certification
+    status: PLANNED
+    depends_on:
+    - task-normalization
+    likely_tech:
+    - Harbor Framework
+    - Docker
+    - YAML profiles
+    - Pydantic
+    feature: .factory/features/deterministic-certification/feature.md
+    issue: .factory/features/deterministic-certification/issue.md
+  - id: catalog-publication-and-quarantine
+    title: Immutable catalog publication and quarantine
+    status: PLANNED
+    depends_on:
+    - deterministic-certification
+    likely_tech:
+    - SQLite WAL
+    - atomic filesystem writes
+    - JSON
+    feature: .factory/features/catalog-publication-and-quarantine/feature.md
+    issue: .factory/features/catalog-publication-and-quarantine/issue.md
+  - id: harbor-job-config-export
+    title: Harbor-native evaluation configuration export
+    status: PLANNED
+    depends_on:
+    - catalog-publication-and-quarantine
+    likely_tech:
+    - Harbor Framework JobConfig
+    - Python
+    - JSON
+    feature: .factory/features/harbor-job-config-export/feature.md
+    issue: .factory/features/harbor-job-config-export/issue.md
+  - id: operator-observability-and-benchmarks
+    title: Pipeline operations, telemetry, and scale evidence
+    status: PLANNED
+    depends_on:
+    - harbor-job-config-export
+    likely_tech:
+    - OpenTelemetry
+    - Prometheus
+    - Tempo
+    - Grafana
+    - Docker Compose
+    feature: .factory/features/operator-observability-and-benchmarks/feature.md
+    issue: .factory/features/operator-observability-and-benchmarks/issue.md
+frontier: advisory
