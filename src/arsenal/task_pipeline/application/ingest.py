@@ -2,6 +2,7 @@ import json
 import tempfile
 import uuid
 from collections.abc import Awaitable, Callable
+import time
 from pathlib import Path
 
 from arsenal.task_pipeline.normalization.hygiene import validate_task
@@ -9,6 +10,8 @@ from arsenal.task_pipeline.normalization.normalization import NormalizedTree, no
 from arsenal.task_pipeline.storage.content_store import ContentStore
 from arsenal.task_pipeline.state.sqlite import SQLiteState
 from arsenal.task_pipeline.workers import BoundedWorkerPool
+from arsenal.task_pipeline.state.sqlite import EvidenceDatabase
+from arsenal.task_pipeline.tree_manifest import tree_sha256
 
 
 def ingest_task(
@@ -17,9 +20,25 @@ def ingest_task(
     task_id: str,
     leak_patterns: dict[str, str] | None = None,
     transforms=(),
+    evidence_path: Path | None = None,
+    lint_runner=None,
 ) -> Path:
     """Validate, normalize, manifest, verify, and publish one task tree."""
-    validate_task(source, task_id, leak_patterns or {})
+    source_digest = tree_sha256(source)
+    database = EvidenceDatabase(evidence_path) if evidence_path else None
+    started = time.monotonic()
+    try:
+        validate_task(source, task_id, leak_patterns or {})
+    except Exception as error:
+        if database:
+            database.record(_static_record(source_digest, "hygiene", "FAIL", str(error), started))
+            database.close()
+        raise
+    if database:
+        database.record(_static_record(source_digest, "hygiene", "PASS", None, started))
+        if lint_runner:
+            database.record(_static_record(source_digest, "lint", "PASS", lint_runner(source), started))
+        database.close()
     store = ContentStore(store_root)
     store_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=store_root) as temporary:
@@ -65,6 +84,17 @@ async def resume_pending(
         state.complete_run(run_id, "INTERRUPTED")
         raise
     state.complete_run(run_id)
+
+
+
+def _static_record(digest: str, check: str, status: str, result, started: float) -> dict:
+    return {
+        "task_digest": f"source:{digest}", "check_id": check,
+        "profile_family": "static", "profile_version": "1", "harbor_version": "unknown",
+        "attempt": 1, "status": status, "result": {"error": result} if result else {},
+        "command": {}, "artifact": None,
+        "duration_ms": round((time.monotonic() - started) * 1000, 3),
+    }
 
 
 __all__ = ["ingest_task", "resume_pending"]

@@ -4,7 +4,7 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
 SCHEMA_VERSION = 1
 
@@ -217,4 +217,69 @@ class SQLiteState:
             connection.commit()
 
 
-__all__ = ["SQLiteState"]
+class EvidenceDatabase:
+    """Certification evidence store sharing the pipeline SQLite file boundary."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.connection = sqlite3.connect(self.path)
+        self.connection.row_factory = sqlite3.Row
+        self.connection.execute("PRAGMA journal_mode = WAL")
+        self.connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS certification_evidence (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_digest TEXT NOT NULL, check_id TEXT NOT NULL,
+                profile_family TEXT NOT NULL, profile_version TEXT NOT NULL,
+                harbor_version TEXT NOT NULL, attempt INTEGER NOT NULL,
+                status TEXT NOT NULL, result_json TEXT NOT NULL,
+                command_json TEXT NOT NULL, artifact TEXT, duration_ms REAL NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS evidence_lookup ON certification_evidence
+                (task_digest, check_id, profile_family, profile_version, harbor_version, id);
+            """
+        )
+        self.connection.commit()
+
+    def record(self, evidence: dict[str, Any]) -> None:
+        row = dict(evidence)
+        row["result_json"] = json.dumps(row.pop("result", {}), sort_keys=True)
+        row["command_json"] = json.dumps(row.pop("command", {}), sort_keys=True)
+        self.connection.execute(
+            "INSERT INTO certification_evidence "
+            "(task_digest, check_id, profile_family, profile_version, harbor_version, "
+            "attempt, status, result_json, command_json, artifact, duration_ms) "
+            "VALUES (:task_digest, :check_id, :profile_family, :profile_version, "
+            ":harbor_version, :attempt, :status, :result_json, :command_json, "
+            ":artifact, :duration_ms)", row,
+        )
+        self.connection.commit()
+
+    def matching(self, task_digest: str, check_id: str, family: str, profile_version: str,
+                 harbor_version: str) -> dict[str, Any] | None:
+        row = self.connection.execute(
+            "SELECT * FROM certification_evidence WHERE task_digest=? AND check_id=? "
+            "AND profile_family=? AND profile_version=? AND harbor_version=? "
+            "ORDER BY id DESC LIMIT 1",
+            (task_digest, check_id, family, profile_version, harbor_version),
+        ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        result["result"] = json.loads(result.pop("result_json"))
+        result["command"] = json.loads(result.pop("command_json"))
+        return result
+
+    def close(self) -> None:
+        self.connection.close()
+
+    def __enter__(self) -> "EvidenceDatabase":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+
+__all__ = ["EvidenceDatabase", "SQLiteState"]
