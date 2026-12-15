@@ -11,7 +11,11 @@ app = typer.Typer(add_completion=False, invoke_without_command=True)
 def main(
     version: Annotated[
         bool,
-        typer.Option("--version", help="Show the installed Harbor version."),
+        typer.Option(
+            "--version",
+            is_flag=True,
+            help="Show the installed Harbor version.",
+        ),
     ] = False,
 ) -> None:
     if version:

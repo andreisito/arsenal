@@ -1,5 +1,7 @@
 from typer.testing import CliRunner
 
+import harbor
+
 from arsenal.task_pipeline.cli import app
 
 
@@ -13,4 +15,4 @@ def test_cli_help_and_harbor_version() -> None:
     assert help_result.exit_code == 0
     assert "--version" in help_result.stdout
     assert version_result.exit_code == 0
-    assert version_result.stdout.strip()
+    assert version_result.stdout.strip() == harbor.__version__
