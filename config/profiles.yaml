@@ -1,0 +1,4 @@
+profiles:
+  - family: harbor
+    version: "1"
+    checks: [hygiene, lint, nop, oracle]
