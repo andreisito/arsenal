@@ -1,0 +1,13 @@
+sources:
+  - provider: harbor
+    dataset: terminal-bench
+    revision: "2.1.0"
+    use_policy: evaluation
+  - provider: harbor
+    dataset: terminal-bench-science
+    revision: "1.0.0"
+    use_policy: evaluation
+  - provider: harbor
+    dataset: tasktrove/stack-bash
+    revision: "v3"
+    use_policy: ingestion-scale
