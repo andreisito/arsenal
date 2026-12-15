@@ -54,4 +54,35 @@ def own_job(job_directory: Path, run_id: str) -> Iterator[None]:
             pass
 
 
-__all__ = ["OwnershipError", "own_job"]
+class ExclusiveOwnership:
+    """Compatibility context manager for callers that provide a lock-file path."""
+
+    def __init__(self, path: Path, run_id: str):
+        self.path, self.run_id = path, run_id
+
+    def __enter__(self) -> "ExclusiveOwnership":
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            descriptor = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError as error:
+            try:
+                owner = json.loads(self.path.read_text())
+                os.kill(int(owner["pid"]), 0)
+            except (FileNotFoundError, ProcessLookupError, ValueError, KeyError):
+                self.path.unlink(missing_ok=True)
+                return self.__enter__()
+            raise OwnershipError(f"owned by {owner.get('run_id', 'unknown')}") from error
+        with os.fdopen(descriptor, "w") as lock:
+            json.dump({"pid": os.getpid(), "run_id": self.run_id}, lock)
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        try:
+            owner = json.loads(self.path.read_text())
+            if owner.get("pid") == os.getpid() and owner.get("run_id") == self.run_id:
+                self.path.unlink(missing_ok=True)
+        except FileNotFoundError:
+            pass
+
+
+__all__ = ["ExclusiveOwnership", "OwnershipError", "own_job"]
