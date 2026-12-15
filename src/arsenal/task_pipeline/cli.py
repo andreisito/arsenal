@@ -7,7 +7,11 @@ import harbor
 import typer
 
 from arsenal.task_pipeline.domain import load_source_config
+from arsenal.task_pipeline.certification import RuntimeRunner, certify
+from arsenal.task_pipeline.harbor.runtime import HarborRuntime
+from arsenal.task_pipeline.profiles import load_profiles, select_profile
 from arsenal.task_pipeline.source_ingestion.harbor_hub import HarborHubAdapter
+from arsenal.task_pipeline.state.sqlite import EvidenceDatabase
 from arsenal.task_pipeline.state.sqlite import SQLiteState
 
 
@@ -80,3 +84,20 @@ def resume(
     if run_id is not None:
         database.create_run(run_id, workers)
     typer.echo(f"pending={len(pending)} workers={workers} run={run_id or uuid4().hex}")
+
+
+@app.command("certify")
+def certify_command(
+    task: Annotated[Path, typer.Option("--task", exists=True, file_okay=False)],
+    digest: Annotated[str, typer.Option("--digest")],
+    family: Annotated[str, typer.Option("--family")] = "harbor",
+    profile_version: Annotated[str | None, typer.Option("--profile-version")] = None,
+    profiles: Annotated[Path, typer.Option("--profiles", exists=True, dir_okay=False)] = Path("config/profiles.yaml"),
+    state: Annotated[Path, typer.Option("--state", dir_okay=False)] = Path("state/evidence.sqlite"),
+) -> None:
+    profile = select_profile(load_profiles(profiles), family, profile_version)
+    with EvidenceDatabase(state) as database:
+        result = certify(task, digest, profile, database, RuntimeRunner(HarborRuntime()))
+    typer.echo(result.status)
+    for item in result.evidence:
+        typer.echo(f"{item['check_id']}\t{item['status']}")
