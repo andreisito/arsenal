@@ -10,7 +10,10 @@ def test_second_live_owner_is_rejected_and_lock_is_released(tmp_path: Path) -> N
     job = tmp_path / "job"
     with own_job(job, "run-1"):
         with pytest.raises(OwnershipError):
-            with own_job(job, "run-2"):
+            with own_job(job, "run-1"):
+                pass
+        with pytest.raises(OwnershipError):
+            with own_job(job, "run-3"):
                 pass
     with own_job(job, "run-2"):
         pass
