@@ -11,7 +11,7 @@ from arsenal.task_pipeline.storage.content_store import ContentStore
 from arsenal.task_pipeline.state.sqlite import SQLiteState
 from arsenal.task_pipeline.workers import BoundedWorkerPool
 from arsenal.task_pipeline.state.sqlite import EvidenceDatabase
-from arsenal.task_pipeline.tree_manifest import tree_sha256
+from arsenal.task_pipeline.normalization.tree_manifest import tree_sha256
 
 
 def ingest_task(
