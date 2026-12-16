@@ -73,7 +73,7 @@ def build_job_config(
 
 
 def _task_path(entry: dict[str, Any]) -> Path:
-    path = Path(entry["bundle_path"])
+    path = Path(entry["bundle_path"]).resolve()
     return path / "tree" if (path / "tree").is_dir() else path
 
 
