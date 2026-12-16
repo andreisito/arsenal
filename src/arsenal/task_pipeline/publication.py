@@ -32,24 +32,12 @@ class Publisher:
     ) -> Path:
         """Install the complete object before making its catalog row visible."""
         object_path = self.store.put_tree(tree, manifest)
-        source_data = source.model_dump() if isinstance(source, SourceRef) else source
-        with self.catalog.connection() as connection:
-            before = connection.execute(
-                "SELECT 1 FROM catalog_entry WHERE bundle_hash = ? AND provider = ? AND dataset = ? AND revision = ? AND task_id = ?",
-                (manifest["tree_sha256"], source_data["provider"], source_data["dataset"], source_data["revision"], source_data["task_id"]),
-            ).fetchone()
-            self.catalog.record_certified(
-                source_data, manifest["tree_sha256"], manifest["source_sha256"],
-                profile_family, profile_version, evidence, object_path,
-                allowed_uses=allowed_uses, certification_status=certification_status,
-                checks=checks, connection=connection,
-            )
-            if before is None:
-                generation = connection.execute(
-                    "SELECT COALESCE(MAX(generation), 0) + 1 FROM catalog_generation"
-                ).fetchone()[0]
-                connection.execute("INSERT INTO catalog_generation(generation) VALUES (?)", (generation,))
-            connection.commit()
+        self.catalog.record_certified(
+            source, manifest["tree_sha256"], manifest["source_sha256"],
+            profile_family, profile_version, evidence, object_path,
+            allowed_uses=allowed_uses, certification_status=certification_status,
+            checks=checks,
+        )
         self.export()
         return object_path
 
