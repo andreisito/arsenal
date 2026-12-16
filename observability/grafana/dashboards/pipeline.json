@@ -1,0 +1,11 @@
+{
+  "title": "Arsenal Pipeline",
+  "uid": "arsenal-pipeline",
+  "schemaVersion":  39,
+  "panels": [
+    {"type":"timeseries","title":"Stage throughput","targets":[{"expr":"sum by (stage) (rate(arsenal_stage_total[5m]))"}]},
+    {"type":"timeseries","title":"Stage latency","targets":[{"expr":"histogram_quantile(0.95, sum by (le, stage) (rate(arsenal_stage_duration_seconds_bucket[5m])))"}]},
+    {"type":"timeseries","title":"Active workers","targets":[{"expr":"sum by (stage) (arsenal_workers_active)"}]},
+    {"type":"timeseries","title":"Failures","targets":[{"expr":"sum by (stage) (rate(arsenal_stage_total{status=\"failed\"}[5m]))"}]}
+  ]
+}
