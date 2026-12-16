@@ -1,0 +1,21 @@
+schema_version = "1.4"
+artifacts = ["/app/greeting.txt"]
+
+[metadata]
+difficulty = "easy"
+category = "smoke"
+
+[agent]
+user = "1000"
+timeout_sec = 30
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 30
+
+[environment]
+workdir = "/app"
+build_timeout_sec = 120
+cpus = 1
+memory_mb = 256
+storage_mb = 1024
