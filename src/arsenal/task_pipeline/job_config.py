@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Iterable
 
+from harbor.models.job.config import JobConfig
 from harbor.models.trial.config import AgentConfig
+from harbor.models.trial.config import EnvironmentConfig, TaskConfig
 
 from arsenal.task_pipeline.catalog import Catalog
 
@@ -51,6 +54,36 @@ def resolve_selection(
 select_matrix = resolve_selection
 
 
+def build_job_config(
+    selection: EvaluationSelection,
+    *,
+    environment: dict[str, Any] | EnvironmentConfig | None = None,
+    n_concurrent_trials: int = 1,
+    job_name: str = "arsenal-evaluation",
+) -> JobConfig:
+    environment_config = environment if isinstance(environment, EnvironmentConfig) else EnvironmentConfig(**(environment or {}))
+    config = JobConfig(
+        job_name=job_name,
+        n_concurrent_trials=n_concurrent_trials,
+        environment=environment_config,
+        agents=[AgentConfig.model_validate(agent) for agent in selection.agents],
+        tasks=[TaskConfig(path=_task_path(entry), source=f"{entry['dataset']}@{entry['revision']}") for entry in selection.tasks],
+    )
+    return JobConfig.model_validate_json(config.model_dump_json())
+
+
+def _task_path(entry: dict[str, Any]) -> Path:
+    path = Path(entry["bundle_path"])
+    return path / "tree" if (path / "tree").is_dir() else path
+
+
 __all__ = [
-    "EvaluationSelection", "SelectionError", "resolve_selection", "select_matrix",
+    "EvaluationSelection", "SelectionError", "build_job_config", "resolve_selection", "select_matrix",
 ]
+import hashlib
+import json
+from pathlib import Path
+
+from harbor.models.job.config import JobConfig
+from harbor.models.trial.config import EnvironmentConfig, TaskConfig
+
