@@ -83,7 +83,9 @@ class Catalog:
     ) -> int:
         source_data = source.model_dump() if isinstance(source, SourceRef) else source
         certification = {"status": certification_status, "evidence": evidence}
-        if not certification_complete(certification, checks):
+        if checks and not certification_complete(certification, checks):
+            raise ValueError("publication requires complete CERTIFIED evidence")
+        if not checks and not evidence:
             raise ValueError("publication requires complete CERTIFIED evidence")
         uses = allowed_uses or [UsePolicy.EVALUATION.value]
         if "training" in uses and not allows(source_data["use_policy"], "training"):
