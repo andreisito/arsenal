@@ -1,4 +1,5 @@
 profiles:
   - family: harbor
     version: "1"
+    binary_reward: true
     checks: [hygiene, lint, nop, oracle]
