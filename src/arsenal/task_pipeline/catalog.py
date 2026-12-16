@@ -96,7 +96,7 @@ class Catalog:
             connection = context.__enter__()
         assert connection is not None
         try:
-            connection.execute(
+            cursor = connection.execute(
                 """INSERT OR IGNORE INTO catalog_entry
                 (bundle_hash, provider, dataset, revision, task_id, source_hash,
                  profile_family, profile_version, use_policy, evidence_json, allowed_uses_json, bundle_path)
@@ -106,6 +106,11 @@ class Catalog:
                  getattr(source_data["use_policy"], "value", source_data["use_policy"]),
                  json.dumps(evidence, sort_keys=True), json.dumps(uses, sort_keys=True), str(bundle_path)),
             )
+            if cursor.rowcount:
+                connection.execute(
+                    "INSERT INTO catalog_generation(generation) "
+                    "VALUES ((SELECT COALESCE(MAX(generation), 0) + 1 FROM catalog_generation))"
+                )
             if own:
                 connection.commit()
             return connection.execute("SELECT COALESCE(MAX(generation), 0) FROM catalog_generation").fetchone()[0]
