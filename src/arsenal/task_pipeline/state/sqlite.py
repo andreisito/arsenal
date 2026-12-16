@@ -211,5 +211,10 @@ class SQLiteState:
         with self.connection() as connection:
             return list(connection.execute("SELECT * FROM work_item WHERE state != 'COMPLETED' ORDER BY created_at, id"))
 
+    def complete_run(self, run_id: str, status: str = "COMPLETED") -> None:
+        with self.connection() as connection:
+            connection.execute("UPDATE pipeline_run SET status = ? WHERE id = ?", (status, run_id))
+            connection.commit()
+
 
 __all__ = ["SQLiteState"]
