@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import errno
 import hashlib
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Iterable
 
 from harbor.models.job.config import JobConfig
@@ -84,7 +86,7 @@ def export_id(selection: EvaluationSelection, config: JobConfig) -> str:
         "generation": selection.generation,
         "hashes": list(selection.hashes),
         "agents": list(selection.agents),
-        "config": config.model_dump(mode="json", exclude={"job_name", "jobs_dir"}),
+        "config": config.model_dump(mode="json"),
     }
     return hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
 
@@ -92,8 +94,7 @@ def export_id(selection: EvaluationSelection, config: JobConfig) -> str:
 def write_export(destination: Path, selection: EvaluationSelection, config: JobConfig) -> Path:
     identifier = export_id(selection, config)
     export_dir = destination / "jobs" / identifier
-    export_dir.mkdir(parents=True, exist_ok=True)
-    (export_dir / "config.json").write_text(config.model_dump_json(indent=2) + "\n")
+    export_dir.parent.mkdir(parents=True, exist_ok=True)
     sidecar = {
         "arsenal_config_version": "1",
         "catalog_generation": selection.generation,
@@ -108,7 +109,21 @@ def write_export(destination: Path, selection: EvaluationSelection, config: JobC
         "n_concurrent_trials": config.n_concurrent_trials,
         "export_id": identifier,
     }
-    (export_dir / "provenance.json").write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n")
+    documents = {
+        "config.json": config.model_dump_json(indent=2) + "\n",
+        "provenance.json": json.dumps(sidecar, indent=2, sort_keys=True) + "\n",
+    }
+    with TemporaryDirectory(dir=export_dir.parent) as temporary:
+        pending = Path(temporary)
+        for filename, contents in documents.items():
+            (pending / filename).write_text(contents)
+        try:
+            pending.rename(export_dir)
+        except OSError as error:
+            if error.errno not in (errno.EEXIST, errno.ENOTEMPTY):
+                raise
+            if any((export_dir / name).read_text() != contents for name, contents in documents.items()):
+                raise ValueError(f"existing export conflicts with {identifier}") from error
     return export_dir
 
 
