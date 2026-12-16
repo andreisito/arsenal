@@ -14,6 +14,8 @@ from harbor.models.trial.config import EnvironmentConfig, TaskConfig
 
 from arsenal.task_pipeline.catalog import Catalog
 
+EXPORT_VERSION = "2"
+
 
 class SelectionError(ValueError):
     pass
@@ -83,6 +85,7 @@ def _task_path(entry: dict[str, Any]) -> Path:
 
 def export_id(selection: EvaluationSelection, config: JobConfig) -> str:
     identity = {
+        "arsenal_config_version": EXPORT_VERSION,
         "generation": selection.generation,
         "hashes": list(selection.hashes),
         "agents": list(selection.agents),
@@ -95,8 +98,10 @@ def write_export(destination: Path, selection: EvaluationSelection, config: JobC
     identifier = export_id(selection, config)
     export_dir = destination / "jobs" / identifier
     export_dir.parent.mkdir(parents=True, exist_ok=True)
+    config_json = config.model_dump_json(indent=2) + "\n"
     sidecar = {
-        "arsenal_config_version": "1",
+        "arsenal_config_version": EXPORT_VERSION,
+        "config_sha256": hashlib.sha256(config_json.encode()).hexdigest(),
         "catalog_generation": selection.generation,
         "published_hashes": list(selection.hashes),
         "tasks": [
@@ -110,7 +115,7 @@ def write_export(destination: Path, selection: EvaluationSelection, config: JobC
         "export_id": identifier,
     }
     documents = {
-        "config.json": config.model_dump_json(indent=2) + "\n",
+        "config.json": config_json,
         "provenance.json": json.dumps(sidecar, indent=2, sort_keys=True) + "\n",
     }
     with TemporaryDirectory(dir=export_dir.parent) as temporary:
