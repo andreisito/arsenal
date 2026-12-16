@@ -3,7 +3,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from arsenal.task_pipeline.tree_manifest import tree_sha256
+from arsenal.task_pipeline.normalization.tree_manifest import tree_sha256
 
 
 class ContentStore:

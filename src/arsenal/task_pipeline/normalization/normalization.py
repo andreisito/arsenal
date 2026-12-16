@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
-from arsenal.task_pipeline.tree_manifest import tree_sha256
+from arsenal.task_pipeline.normalization.tree_manifest import tree_sha256
 
 
 @dataclass(frozen=True)
