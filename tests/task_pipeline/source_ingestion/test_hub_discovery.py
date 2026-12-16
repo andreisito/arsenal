@@ -8,7 +8,7 @@ from harbor.models.trial.config import TaskConfig
 from arsenal.task_pipeline.cli import app
 from arsenal.task_pipeline.domain import load_source_config
 from arsenal.task_pipeline.harbor.runtime import HarborRuntime
-from arsenal.task_pipeline.sources.harbor_hub import HarborHubAdapter
+from arsenal.task_pipeline.source_ingestion.harbor_hub import HarborHubAdapter
 
 
 async def _fake_tasks(

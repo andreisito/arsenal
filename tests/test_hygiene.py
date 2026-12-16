@@ -6,7 +6,7 @@ from harbor.models.trial.config import TaskConfig
 
 from arsenal.task_pipeline.domain import SourceConfig
 from arsenal.task_pipeline.hygiene import HygieneError, validate_task
-from arsenal.task_pipeline.sources.harbor_hub import HarborHubAdapter
+from arsenal.task_pipeline.source_ingestion.harbor_hub import HarborHubAdapter
 
 
 FIXTURE = Path("tests/fixtures/hygiene/safe")

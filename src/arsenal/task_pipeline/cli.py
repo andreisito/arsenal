@@ -6,7 +6,7 @@ import harbor
 import typer
 
 from arsenal.task_pipeline.domain import load_source_config
-from arsenal.task_pipeline.sources.harbor_hub import HarborHubAdapter
+from arsenal.task_pipeline.source_ingestion.harbor_hub import HarborHubAdapter
 
 
 app = typer.Typer(add_completion=False, invoke_without_command=True)
