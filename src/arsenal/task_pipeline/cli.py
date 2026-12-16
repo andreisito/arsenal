@@ -1,3 +1,4 @@
+import json
 from itertools import islice
 from pathlib import Path
 from typing import Annotated
@@ -14,6 +15,7 @@ from arsenal.task_pipeline.source_ingestion.harbor_hub import HarborHubAdapter
 from arsenal.task_pipeline.state.sqlite import EvidenceDatabase
 from arsenal.task_pipeline.state.sqlite import SQLiteState
 from arsenal.task_pipeline.catalog import Catalog
+from arsenal.task_pipeline.job_config import build_job_config, resolve_selection, write_export
 
 
 app = typer.Typer(add_completion=False, invoke_without_command=True)
@@ -125,3 +127,19 @@ def reinstate(
 ) -> None:
     """Restore one quarantined bundle hash to future selections."""
     Catalog(database).reinstate(bundle_hash, actor, reason)
+
+
+@app.command("export")
+def export(
+    catalog: Annotated[Path, typer.Option("--catalog", exists=True, dir_okay=False)],
+    bundle_hash: Annotated[list[str], typer.Option("--hash")],
+    agents: Annotated[Path, typer.Option("--agents", exists=True, dir_okay=False)],
+    destination: Annotated[Path, typer.Option("--destination", file_okay=False)] = Path("exports"),
+    environment: Annotated[Path | None, typer.Option("--environment", exists=True, dir_okay=False)] = None,
+    concurrency: Annotated[int, typer.Option("--concurrency", min=1)] = 1,
+) -> None:
+    """Export a validated Harbor job config and its provenance sidecar."""
+    selection = resolve_selection(Catalog(catalog), bundle_hash, json.loads(agents.read_text()))
+    environment_config = json.loads(environment.read_text()) if environment else None
+    config = build_job_config(selection, environment=environment_config, n_concurrent_trials=concurrency)
+    typer.echo(write_export(destination, selection, config))

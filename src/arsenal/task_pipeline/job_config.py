@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import json
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -77,8 +79,41 @@ def _task_path(entry: dict[str, Any]) -> Path:
     return path / "tree" if (path / "tree").is_dir() else path
 
 
+def export_id(selection: EvaluationSelection, config: JobConfig) -> str:
+    identity = {
+        "generation": selection.generation,
+        "hashes": list(selection.hashes),
+        "agents": list(selection.agents),
+        "config": config.model_dump(mode="json", exclude={"job_name", "jobs_dir"}),
+    }
+    return hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
+
+
+def write_export(destination: Path, selection: EvaluationSelection, config: JobConfig) -> Path:
+    identifier = export_id(selection, config)
+    export_dir = destination / "jobs" / identifier
+    export_dir.mkdir(parents=True, exist_ok=True)
+    (export_dir / "config.json").write_text(config.model_dump_json(indent=2) + "\n")
+    sidecar = {
+        "arsenal_config_version": "1",
+        "catalog_generation": selection.generation,
+        "published_hashes": list(selection.hashes),
+        "tasks": [
+            {"task_id": task["task_id"], "bundle_hash": task["bundle_hash"], "source": {
+                key: task[key] for key in ("provider", "dataset", "revision")
+            }}
+            for task in selection.tasks
+        ],
+        "agents": list(selection.agents),
+        "n_concurrent_trials": config.n_concurrent_trials,
+        "export_id": identifier,
+    }
+    (export_dir / "provenance.json").write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n")
+    return export_dir
+
+
 __all__ = [
-    "EvaluationSelection", "SelectionError", "build_job_config", "resolve_selection", "select_matrix",
+    "EvaluationSelection", "SelectionError", "build_job_config", "export_id", "resolve_selection", "select_matrix", "write_export",
 ]
 import hashlib
 import json
@@ -86,4 +121,3 @@ from pathlib import Path
 
 from harbor.models.job.config import JobConfig
 from harbor.models.trial.config import EnvironmentConfig, TaskConfig
-
