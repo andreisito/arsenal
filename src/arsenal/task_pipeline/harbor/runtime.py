@@ -62,5 +62,9 @@ class HarborRuntime:
         rewards = result.verifier_result.rewards
         return {"status": "PASS", "rewards": rewards, "reward": rewards.get("reward"), "artifact": artifact}
 
+    @staticmethod
+    def validate_job_config(config: JobConfig) -> JobConfig:
+        return JobConfig.model_validate_json(config.model_dump_json())
+
 
 __all__ = ["HarborRuntime"]
