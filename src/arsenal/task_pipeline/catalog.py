@@ -31,6 +31,7 @@ class Catalog:
 
     def _initialize(self) -> None:
         with self.connection() as connection:
+            connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS catalog_entry (
@@ -83,9 +84,7 @@ class Catalog:
     ) -> int:
         source_data = source.model_dump() if isinstance(source, SourceRef) else source
         certification = {"status": certification_status, "evidence": evidence}
-        if checks and not certification_complete(certification, checks):
-            raise ValueError("publication requires complete CERTIFIED evidence")
-        if not checks and not evidence:
+        if not certification_complete(certification, checks):
             raise ValueError("publication requires complete CERTIFIED evidence")
         uses = allowed_uses or [UsePolicy.EVALUATION.value]
         if "training" in uses and not allows(source_data["use_policy"], "training"):
@@ -107,13 +106,11 @@ class Catalog:
                  json.dumps(evidence, sort_keys=True), json.dumps(uses, sort_keys=True), str(bundle_path)),
             )
             if cursor.rowcount:
-                connection.execute(
-                    "INSERT INTO catalog_generation(generation) "
-                    "VALUES ((SELECT COALESCE(MAX(generation), 0) + 1 FROM catalog_generation))"
-                )
+                self._advance_generation(connection)
+            generation = connection.execute("SELECT COALESCE(MAX(generation), 0) FROM catalog_generation").fetchone()[0]
             if own:
                 connection.commit()
-            return connection.execute("SELECT COALESCE(MAX(generation), 0) FROM catalog_generation").fetchone()[0]
+            return generation
         finally:
             if own:
                 context.__exit__(None, None, None)
@@ -128,6 +125,13 @@ class Catalog:
         with self.connection() as connection:
             return connection.execute("SELECT COALESCE(MAX(generation), 0) FROM catalog_generation").fetchone()[0]
 
+    @staticmethod
+    def _advance_generation(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            "INSERT INTO catalog_generation(generation) "
+            "VALUES ((SELECT COALESCE(MAX(generation), 0) + 1 FROM catalog_generation))"
+        )
+
     def select(self, bundle_hashes: list[str], use: str = "evaluation") -> list[dict[str, Any]]:
         result = []
         for entry in self.entries():
@@ -138,6 +142,7 @@ class Catalog:
     def select_snapshot(self, bundle_hashes: list[str], use: str = "evaluation") -> tuple[int, list[dict[str, Any]]]:
         """Read the catalog generation and selected rows in one transaction."""
         with self.connection() as connection:
+            connection.execute("BEGIN")
             rows = connection.execute(
                 "SELECT * FROM catalog_entry WHERE status = 'PUBLISHED' "
                 "AND bundle_hash IN ({}) ORDER BY bundle_hash, provider, dataset, revision, task_id".format(
@@ -181,6 +186,7 @@ class Catalog:
                 "INSERT INTO catalog_history(bundle_hash, action, actor, reason, recorded_at) VALUES (?, ?, ?, ?, ?)",
                 (bundle_hash, action, actor, reason, datetime.now(timezone.utc).isoformat()),
             )
+            self._advance_generation(connection)
             connection.commit()
 
     @staticmethod
