@@ -293,6 +293,4 @@ class EvidenceDatabase:
 
     def __exit__(self, *_: object) -> None:
         self.close()
-
-
 __all__ = ["EvidenceDatabase", "SQLiteState"]

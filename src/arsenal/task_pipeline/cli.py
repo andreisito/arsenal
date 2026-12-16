@@ -19,6 +19,7 @@ from arsenal.task_pipeline.state.sqlite import EvidenceDatabase
 from arsenal.task_pipeline.state.sqlite import SQLiteState
 from arsenal.task_pipeline.catalog import Catalog
 from arsenal.task_pipeline.job_config import build_job_config, resolve_selection, write_export
+from arsenal.task_pipeline.reporting import render_summary, summarize_run
 
 
 app = typer.Typer(add_completion=False, invoke_without_command=True)
@@ -189,3 +190,15 @@ def submit(
     typer.echo(jobs_dir.resolve() / str(run_id))
     if result.stats.n_errored_trials:
         raise typer.Exit(1)
+
+
+@app.command("status")
+def status(
+    state: Annotated[Path, typer.Option("--state", exists=True, dir_okay=False)],
+    run_id: Annotated[str, typer.Option("--run-id")],
+) -> None:
+    """Show run status, stage counts, queue depth, retries, and failures."""
+    try:
+        typer.echo(render_summary(summarize_run(state, run_id)))
+    except ValueError as error:
+        raise typer.BadParameter(str(error), param_hint="--run-id") from error
