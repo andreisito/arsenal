@@ -36,7 +36,7 @@ stack:
   purpose: Parse pinned source references and use policies with Pydantic.
   files:
   - src/arsenal/task_pipeline/domain.py
-  - src/arsenal/task_pipeline/sources/protocol.py
+  - src/arsenal/task_pipeline/source_ingestion/protocol.py
   - config/sources.yaml
   - tests/test_source_refs.py
   verify:
@@ -51,7 +51,7 @@ stack:
   parent: source-ingestion-and-provenance/source-refs
   purpose: List selected datasets through the pinned Harbor adapter and CLI.
   files:
-  - src/arsenal/task_pipeline/sources/harbor_hub.py
+  - src/arsenal/task_pipeline/source_ingestion/harbor_hub.py
   - src/arsenal/task_pipeline/harbor/runtime.py
   - src/arsenal/task_pipeline/cli.py
   - tests/test_hub_discovery.py
@@ -69,7 +69,7 @@ stack:
   parent: source-ingestion-and-provenance/hub-discovery
   purpose: Stage a Harbor task and record its digest and provenance in a JSON manifest.
   files:
-  - src/arsenal/task_pipeline/sources/harbor_hub.py
+  - src/arsenal/task_pipeline/source_ingestion/harbor_hub.py
   - src/arsenal/task_pipeline/cli.py
   - tests/fixtures/harbor/
   - tests/test_materialize.py
