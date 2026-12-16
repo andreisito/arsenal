@@ -2,8 +2,8 @@ import json
 import tempfile
 from pathlib import Path
 
-from arsenal.task_pipeline.hygiene import validate_task
-from arsenal.task_pipeline.normalization import NormalizedTree, normalize_tree
+from arsenal.task_pipeline.normalization.hygiene import validate_task
+from arsenal.task_pipeline.normalization.normalization import NormalizedTree, normalize_tree
 from arsenal.task_pipeline.storage.content_store import ContentStore
 
 

@@ -20,8 +20,8 @@ stack:
   purpose: Hash sorted paths, modes and file bytes with SHA-256.
   files:
   - src/arsenal/task_pipeline/sources/harbor_hub.py
-  - src/arsenal/task_pipeline/tree_manifest.py
-  - tests/test_tree_manifest.py
+  - src/arsenal/task_pipeline/normalization/tree_manifest.py
+  - tests/task_pipeline/normalization/test_tree_manifest.py
   verify:
   - Vary traversal order and timestamps, then change an executable bit and compare hashes.
   escalate: execution coordinator
@@ -36,9 +36,9 @@ stack:
   parent: task-normalization/tree-manifest
   purpose: Check task paths, links and secret patterns before copying files.
   files:
-  - src/arsenal/task_pipeline/hygiene.py
+  - src/arsenal/task_pipeline/normalization/hygiene.py
   - tests/fixtures/hygiene/
-  - tests/test_hygiene.py
+  - tests/task_pipeline/normalization/test_hygiene.py
   verify:
   - Reject unsafe fixture paths and verify diagnostics omit secret values.
   escalate: execution coordinator
@@ -51,10 +51,10 @@ stack:
   parent: task-normalization/hygiene
   purpose: Apply allowed transforms to a staged copy and install the complete tree by hash.
   files:
-  - src/arsenal/task_pipeline/normalization.py
+  - src/arsenal/task_pipeline/normalization/normalization.py
   - src/arsenal/task_pipeline/storage/content_store.py
   - src/arsenal/task_pipeline/application/ingest.py
-  - tests/test_normalized_tree.py
+  - tests/task_pipeline/normalization/test_normalized_tree.py
   verify:
   - Compare repeated normalized digests, source bytes and transformation records.
   escalate: execution coordinator
@@ -84,8 +84,8 @@ Run this issue through the `software_factory` personal Desktop issue flow. Dispa
 1. Open the issue’s visible Herdr Desktop tab and confirm the worker remains in one worktree while the Graphite branches advance.
 2. Run `uv sync --locked --group test`.
 3. Run the check for your review:
-   - `tree-manifest` → `uv run --locked pytest -q -rs tests/test_tree_manifest.py`
-   - `hygiene` → `uv run --locked pytest -q -rs tests/test_hygiene.py`
-   - `normalized-tree` → `uv run --locked pytest -q -rs tests/test_normalized_tree.py`
-   - Full stack → `uv run --locked pytest -q -rs tests/test_tree_manifest.py tests/test_hygiene.py tests/test_normalized_tree.py`
+   - `tree-manifest` → `uv run --locked pytest -q -rs tests/task_pipeline/normalization/test_tree_manifest.py`
+   - `hygiene` → `uv run --locked pytest -q -rs tests/task_pipeline/normalization/test_hygiene.py`
+   - `normalized-tree` → `uv run --locked pytest -q -rs tests/task_pipeline/normalization/test_normalized_tree.py`
+   - Full stack → `uv run --locked pytest -q -rs tests/task_pipeline/normalization/test_tree_manifest.py tests/task_pipeline/normalization/test_hygiene.py tests/task_pipeline/normalization/test_normalized_tree.py`
 4. Confirm all required checks passed and none were skipped.

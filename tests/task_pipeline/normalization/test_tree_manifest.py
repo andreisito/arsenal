@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from arsenal.task_pipeline.tree_manifest import tree_sha256
+from arsenal.task_pipeline.normalization.tree_manifest import tree_sha256
 
 
 def test_tree_sha256_uses_sorted_posix_relative_paths(tmp_path: Path) -> None:
