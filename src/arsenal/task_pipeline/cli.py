@@ -7,6 +7,7 @@ from uuid import uuid4
 import harbor
 import typer
 
+from arsenal.task_pipeline.application.prepare import prepare_task
 from arsenal.task_pipeline.domain import load_source_config
 from arsenal.task_pipeline.certification import RuntimeRunner, certify
 from arsenal.task_pipeline.harbor.runtime import HarborRuntime
@@ -87,6 +88,31 @@ def resume(
     if run_id is not None:
         database.create_run(run_id, workers)
     typer.echo(f"pending={len(pending)} workers={workers} run={run_id or uuid4().hex}")
+
+
+@app.command("prepare")
+def prepare(
+    dataset: Annotated[str, typer.Option("--dataset")],
+    task_id: Annotated[str, typer.Option("--task-id")],
+    workspace: Annotated[Path, typer.Option("--workspace", file_okay=False)] = Path("workspace"),
+    config: Annotated[Path, typer.Option("--config", exists=True, dir_okay=False)] = Path("config/sources.yaml"),
+    profiles: Annotated[Path, typer.Option("--profiles", exists=True, dir_okay=False)] = Path("config/profiles.yaml"),
+    profile_version: Annotated[str | None, typer.Option("--profile-version")] = None,
+) -> None:
+    """Materialize, normalize, certify and publish one pinned Harbor task."""
+    sources = load_source_config(config)
+    matching = [source for source in sources.sources if source.dataset == dataset]
+    if len(matching) != 1:
+        raise typer.BadParameter("expected one configured source for this dataset", param_hint="--dataset")
+    adapter = HarborHubAdapter(sources.model_copy(update={"sources": matching}))
+    candidates = [candidate for candidate in adapter.enumerate_candidates() if candidate.task_id == task_id]
+    if len(candidates) != 1:
+        raise typer.BadParameter("expected one task in the configured dataset", param_hint="--task-id")
+    profile = select_profile(load_profiles(profiles), "harbor", profile_version)
+    try:
+        typer.echo(prepare_task(adapter, candidates[0], workspace, profile))
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
 
 
 @app.command("certify")
