@@ -13,6 +13,7 @@ from arsenal.task_pipeline.profiles import load_profiles, select_profile
 from arsenal.task_pipeline.source_ingestion.harbor_hub import HarborHubAdapter
 from arsenal.task_pipeline.state.sqlite import EvidenceDatabase
 from arsenal.task_pipeline.state.sqlite import SQLiteState
+from arsenal.task_pipeline.catalog import Catalog
 
 
 app = typer.Typer(add_completion=False, invoke_without_command=True)
@@ -102,3 +103,25 @@ def certify_command(
     typer.echo(result.status)
     for item in result.evidence:
         typer.echo(f"{item['check_id']}\t{item['status']}")
+
+
+@app.command("quarantine")
+def quarantine(
+    bundle_hash: Annotated[str, typer.Argument()],
+    database: Annotated[Path, typer.Option("--database")],
+    actor: Annotated[str, typer.Option("--actor")],
+    reason: Annotated[str, typer.Option("--reason")],
+) -> None:
+    """Withdraw one published bundle hash from future selections."""
+    Catalog(database).quarantine(bundle_hash, actor, reason)
+
+
+@app.command("reinstate")
+def reinstate(
+    bundle_hash: Annotated[str, typer.Argument()],
+    database: Annotated[Path, typer.Option("--database")],
+    actor: Annotated[str, typer.Option("--actor")],
+    reason: Annotated[str, typer.Option("--reason")],
+) -> None:
+    """Restore one quarantined bundle hash to future selections."""
+    Catalog(database).reinstate(bundle_hash, actor, reason)

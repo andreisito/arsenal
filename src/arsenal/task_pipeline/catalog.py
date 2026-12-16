@@ -128,6 +128,25 @@ class Catalog:
                 result.append(entry)
         return result
 
+    def select_snapshot(self, bundle_hashes: list[str], use: str = "evaluation") -> tuple[int, list[dict[str, Any]]]:
+        """Read the catalog generation and selected rows in one transaction."""
+        with self.connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM catalog_entry WHERE status = 'PUBLISHED' "
+                "AND bundle_hash IN ({}) ORDER BY bundle_hash, provider, dataset, revision, task_id".format(
+                    ",".join("?" for _ in bundle_hashes)
+                ),
+                bundle_hashes,
+            ).fetchall() if bundle_hashes else []
+            generation = connection.execute(
+                "SELECT COALESCE(MAX(generation), 0) FROM catalog_generation"
+            ).fetchone()[0]
+        selected = [
+            entry for entry in (self._row(row) for row in rows)
+            if use in entry["allowed_uses"] and allows(entry["use_policy"], use)
+        ]
+        return generation, selected
+
     record = record_certified
 
     def quarantine(self, bundle_hash: str, actor: str, reason: str) -> None:
