@@ -34,13 +34,14 @@ class HarborHubAdapter:
             for task in self.runtime.list_task_configs(source)
             if _candidate(source, task) == candidate
         )
-        if task.path is None:
+        path = self.runtime.materialize_task_config(task) if task.is_git_task() or task.is_package_task() else task.path
+        if path is None:
             raise ValueError("Harbor task has no local path to materialize")
 
-        validate_task(task.path, candidate.task_id, self.config.leak_patterns)
+        validate_task(path, candidate.task_id, self.config.leak_patterns)
         staged = destination / candidate.task_id
         staged.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(task.path, staged)
+        shutil.copytree(path, staged)
         manifest = candidate.model_dump(mode="json")
         manifest["source_sha256"] = tree_sha256(staged)
         (staged.parent / f"{staged.name}.source-manifest.json").write_text(
