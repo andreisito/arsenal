@@ -97,7 +97,8 @@ def certify_command(
 ) -> None:
     profile = select_profile(load_profiles(profiles), family, profile_version)
     with EvidenceDatabase(state) as database:
-        result = certify(task, digest, profile, database, RuntimeRunner(HarborRuntime()))
+        runtime = HarborRuntime(trials_dir=state.parent / "certification-trials")
+        result = certify(task, digest, profile, database, RuntimeRunner(runtime))
     typer.echo(result.status)
     for item in result.evidence:
         typer.echo(f"{item['check_id']}\t{item['status']}")
