@@ -1,5 +1,6 @@
 ---
 end-state: "An operator can turn a pinned Hub task into a repeatable local snapshot and trace its bytes back to the source revision."
+status: DONE
 executor_context: >-
   Use the pinned Harbor client to turn versioned Hub references into local task snapshots with a source digest and use policy. Terminal-Bench 2.1 and Science supply evaluation tasks. TaskTrove Stack-Bash is for ingest measurements only.
 execution:
@@ -24,7 +25,7 @@ stack:
   verify:
   - Install from lock and inspect CLI help and Harbor version.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 - id: source-refs
   end-state: "Invalid or floating source references fail configuration validation before a download starts."
   implementation_note: >-
@@ -42,7 +43,7 @@ stack:
   verify:
   - Reject a floating version and distinguish evaluation sources from the scale fixture.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 - id: hub-discovery
   end-state: "An operator can list candidate task IDs with their source revisions and allowed uses before downloading them."
   order: 3
@@ -58,7 +59,7 @@ stack:
   verify:
   - Resolve the three configured sources to immutable refs.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 - id: materialize
   end-state: "An operator can stage a task twice and compare the resulting bytes and provenance manifests to confirm reproducibility."
   implementation_note: >-
@@ -76,7 +77,7 @@ stack:
   verify:
   - Materialize a fixture twice and compare manifests and staged bytes.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 ---
 
 # Implementation contract

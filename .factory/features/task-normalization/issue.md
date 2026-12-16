@@ -1,5 +1,6 @@
 ---
 end-state: "A source snapshot can yield a repeatable, hygiene-checked Harbor bundle with a record of how its contents changed."
+status: DONE
 executor_context: >-
   Preserve the original snapshot and produce a separate Harbor tree identified by SHA-256. Check paths and file hygiene before copying, and record each allowed transformation.
 execution:
@@ -25,7 +26,7 @@ stack:
   verify:
   - Vary traversal order and timestamps, then change an executable bit and compare hashes.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 - id: hygiene
   end-state: "Unsafe paths and configured leak patterns block copying, and diagnostics identify the offending entry without exposing matched secrets."
   implementation_note: >-
@@ -42,7 +43,7 @@ stack:
   verify:
   - Reject unsafe fixture paths and verify diagnostics omit secret values.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 - id: normalized-tree
   end-state: "Consumers can open a complete normalized tree by digest and trace each allowed change back to the untouched source."
   order: 3
@@ -58,7 +59,7 @@ stack:
   verify:
   - Compare repeated normalized digests, source bytes and transformation records.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 ---
 
 # Implementation contract

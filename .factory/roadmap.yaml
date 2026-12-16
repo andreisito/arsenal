@@ -4,7 +4,7 @@ project: arsenal
 milestones:
 - id: stage1-task-pipeline
   title: '[stage1][task-pipeline] Harbor task pipeline'
-  status: PLANNED
+  status: IN_PROGRESS
   purpose: Build the local pipeline that ingests, normalizes, certifies, publishes, and exports Harbor-compatible
     tasks.
   required_stack:
@@ -23,7 +23,7 @@ milestones:
   features:
   - id: source-ingestion-and-provenance
     title: Pinned Harbor source ingestion
-    status: PLANNED
+    status: DONE
     depends_on: []
     likely_tech:
     - Python 3.12
@@ -47,7 +47,7 @@ milestones:
     issue: .factory/features/durable-pipeline-state/issue.md
   - id: task-normalization
     title: Immutable task normalization and hygiene
-    status: PLANNED
+    status: DONE
     depends_on:
     - durable-pipeline-state
     likely_tech:

@@ -23,7 +23,7 @@ stack:
   verify:
   - Open a new and existing database and reject duplicate work keys.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 - id: checkpoints
   end-state: "A crash leaves either the previous stage or the completed stage with its evidence, so resume can trust the recorded state."
   implementation_note: >-
