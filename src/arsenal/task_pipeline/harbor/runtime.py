@@ -1,16 +1,22 @@
 import asyncio
-import json
-import subprocess
 from collections.abc import Iterable
+from pathlib import Path
+from uuid import uuid4
 
+from harbor.lint import lint_task
 from harbor.models.job.config import DatasetConfig, JobConfig
-from harbor.models.trial.config import TaskConfig
+from harbor.models.trial.config import AgentConfig, TaskConfig, TrialConfig
+from harbor.trial.trial import Trial
 
 from arsenal.task_pipeline.domain import SourceDefinition
+from arsenal.task_pipeline.normalization.hygiene import HygieneError, validate_task
 
 
 class HarborRuntime:
-    """Small seam around Harbor's pinned dataset resolution API."""
+    """Use the pinned Harbor APIs for dataset resolution and certification."""
+
+    def __init__(self, trials_dir: Path = Path("trials")):
+        self.trials_dir = trials_dir.resolve()
 
     def list_task_configs(self, source: SourceDefinition) -> Iterable[TaskConfig]:
         dataset = DatasetConfig(name=source.dataset, version=source.revision)
@@ -18,32 +24,43 @@ class HarborRuntime:
         JobConfig(datasets=[dataset])
         return asyncio.run(dataset.get_task_configs(disable_verification=True))
 
-    def run_hygiene(self, task):
+    def run_hygiene(self, task: Path) -> dict:
+        try:
+            validate_task(task, task.name, {})
+        except HygieneError as error:
+            return {"status": "FAIL", "error": str(error)}
         return {"status": "PASS"}
 
-    def run_lint(self, task):
-        return self._docker_check("lint", task)
+    def run_lint(self, task: Path) -> dict:
+        findings = lint_task(task)
+        return {
+            "status": "FAIL" if findings else "PASS",
+            "findings": [finding.model_dump(mode="json") for finding in findings],
+        }
 
-    def run_nop(self, task):
-        return self._docker_check("nop", task)
+    def run_nop(self, task: Path) -> dict:
+        return asyncio.run(self._run_trial("nop", task))
 
-    def run_oracle(self, task):
-        return self._docker_check("oracle", task)
+    def run_oracle(self, task: Path) -> dict:
+        return asyncio.run(self._run_trial("oracle", task))
 
-    def _docker_check(self, check: str, task):
-        command = ["docker", "run", "--rm", "-v", f"{task}:/task:ro", "harbor:0.28.0", check]
-        completed = subprocess.run(command, capture_output=True, text=True, check=False)
-        result = {"command": command, "stdout": completed.stdout, "stderr": completed.stderr,
-                  "exit_code": completed.returncode}
-        if completed.returncode:
-            result["status"] = "FAIL"
-            return result
-        try:
-            result.update(json.loads(completed.stdout))
-        except json.JSONDecodeError:
-            pass
-        result.setdefault("status", "PASS")
-        return result
+    async def _run_trial(self, agent: str, task: Path) -> dict:
+        config = TrialConfig(
+            task=TaskConfig(path=task.resolve()),
+            agent=AgentConfig(name=agent),
+            trials_dir=self.trials_dir,
+            trial_name=f"{agent}-{uuid4().hex}",
+        )
+        trial = await Trial.create(config)
+        result = await trial.run()
+        artifact = str(self.trials_dir / result.trial_name)
+        exceptions = result.recorded_exceptions()
+        if exceptions:
+            return {"status": "ERROR", "error": exceptions[0].exception_type, "artifact": artifact}
+        if not result.reward_valid or result.verifier_result is None:
+            return {"status": "ERROR", "error": "Harbor did not record a valid reward", "artifact": artifact}
+        rewards = result.verifier_result.rewards
+        return {"status": "PASS", "rewards": rewards, "reward": rewards.get("reward"), "artifact": artifact}
 
 
 __all__ = ["HarborRuntime"]
