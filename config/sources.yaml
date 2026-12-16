@@ -1,13 +1,13 @@
 sources:
   - provider: harbor
-    dataset: terminal-bench
-    revision: "2.1.0"
+    dataset: terminal-bench/terminal-bench-2-1
+    revision: "sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8"
     use_policy: evaluation
   - provider: harbor
-    dataset: terminal-bench-science
-    revision: "1.0.0"
+    dataset: terminal-bench-science/terminal-bench-science
+    revision: "sha256:1927de8c0b2c5602ca3e614c6cfce512133623b1ce2743aafefd13f8d98f7164"
     use_policy: evaluation
   - provider: harbor
-    dataset: tasktrove/stack-bash
-    revision: "v3"
+    dataset: openthoughts/tasktrove-exp-rpt-stack-bash-v3
+    revision: "sha256:96a5f427aad60ab520454ef644d14e768e33dd4808d0109757028d941f7f7405"
     use_policy: ingestion-scale
