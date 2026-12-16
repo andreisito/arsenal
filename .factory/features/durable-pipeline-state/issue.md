@@ -1,5 +1,6 @@
 ---
 end-state: "After an interruption, an operator can resume pending work while preserving completed evidence and exclusive ownership of live jobs."
+status: DONE
 executor_context: >-
   A finite CLI owns bounded asyncio workers. SQLite WAL records each run, task, stage attempt and transition so restart can reuse committed evidence.
 execution:
