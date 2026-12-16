@@ -18,6 +18,7 @@ class Profile(BaseModel):
     family: str = Field(min_length=1)
     version: str = Field(min_length=1)
     checks: list[CheckId] = Field(min_length=1)
+    binary_reward: bool = False
 
     @field_validator("checks")
     @classmethod
