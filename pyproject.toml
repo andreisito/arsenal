@@ -6,6 +6,9 @@ requires-python = ">=3.12"
 dependencies = [
     "harbor==0.28.0",
     "typer>=0.16.0,<1.0.0",
+    "opentelemetry-api>=1.29.0,<2.0.0",
+    "opentelemetry-sdk>=1.29.0,<2.0.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.29.0,<2.0.0",
 ]
 
 [project.scripts]
@@ -24,4 +27,4 @@ build-backend = "hatchling.build"
 packages = ["src/arsenal"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
