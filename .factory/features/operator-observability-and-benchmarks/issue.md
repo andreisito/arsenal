@@ -12,9 +12,9 @@ stack:
 - id: cli-status
   end-state: "An operator can see where work is pending, completed or failing for a selected run from the terminal."
   order: 1
-  title: "[operator-observability-and-benchmarks][1/5] Summarize SQLite run and stage records through Typer"
+  title: Summarize SQLite run and stage records through Typer
   branch: operator-observability-and-benchmarks/cli-status
-  parent: main
+  parent: harbor-job-config-export/export-command
   purpose: Summarize SQLite run and stage records through Typer.
   files:
   - src/arsenal/task_pipeline/reporting.py
@@ -24,14 +24,27 @@ stack:
   - Inspect a fixture containing completed, retried and failed tasks.
   escalate: execution coordinator
   status: PLANNED
+- id: telemetry-dependencies
+  order: 2
+  title: Lock the OpenTelemetry dependencies
+  branch: codex/observability-dependencies
+  parent: operator-observability-and-benchmarks/cli-status
+  purpose: Review dependency installation separately from stage instrumentation.
+  files:
+  - pyproject.toml
+  - uv.lock
+  verify:
+  - Run uv sync --locked --group test.
+  escalate: execution coordinator
+  status: DONE
 - id: stage-telemetry
   end-state: "Each run emits stage timing and worker activity that monitoring tools can aggregate across tasks."
   implementation_note: >-
     Keep task identifiers out of metric labels and flush telemetry before the finite CLI exits.
-  order: 2
-  title: "[operator-observability-and-benchmarks][2/5] Emit OpenTelemetry stage spans, counters and duration histograms"
+  order: 3
+  title: Emit OpenTelemetry stage spans, counters and duration histograms
   branch: operator-observability-and-benchmarks/stage-telemetry
-  parent: operator-observability-and-benchmarks/cli-status
+  parent: codex/observability-dependencies
   purpose: Emit OpenTelemetry stage spans, counters and duration histograms.
   files:
   - src/arsenal/task_pipeline/telemetry.py
@@ -42,32 +55,19 @@ stack:
   escalate: execution coordinator
   status: PLANNED
 - id: collector
-  end-state: "Starting the local monitoring profile makes emitted metrics queryable in Prometheus and traces retrievable from Tempo."
-  order: 3
-  title: "[operator-observability-and-benchmarks][3/5] Route local traces to Tempo and metrics to Prometheus with an optional Compose profile"
+  end-state: "The local monitoring profile routes metrics and traces and provisions a Grafana dashboard."
+  order: 4
+  title: Provision the local monitoring profile and Grafana dashboard
   branch: operator-observability-and-benchmarks/collector
   parent: operator-observability-and-benchmarks/stage-telemetry
-  purpose: Route local traces to Tempo and metrics to Prometheus with an optional Compose profile.
+  purpose: Route local traces and metrics and verify the provisioned dashboard in the same PR.
   files:
   - compose.yaml
   - observability/
   - tests/test_collector.py
-  verify:
-  - Start the profile and retrieve a known span and metric.
-  escalate: execution coordinator
-  status: PLANNED
-- id: dashboard
-  end-state: "An operator can spot a growing queue, rising stage latency or failures in Grafana after a fixture run."
-  order: 4
-  title: "[operator-observability-and-benchmarks][4/5] Provision a Grafana dashboard for throughput, queues, workers, errors and latency"
-  branch: operator-observability-and-benchmarks/dashboard
-  parent: operator-observability-and-benchmarks/collector
-  purpose: Provision a Grafana dashboard for throughput, queues, workers, errors and latency.
-  files:
-  - observability/grafana/
-  - compose.yaml
   - tests/test_dashboard.py
   verify:
+  - Start the profile and retrieve a known span and metric.
   - Open the provisioned dashboard and inspect panels after a fixture run.
   escalate: execution coordinator
   status: PLANNED
@@ -76,13 +76,13 @@ stack:
   implementation_note: >-
     Start timing with 1,000 tasks already materialized and record the cache state and worker count.
   order: 5
-  title: "[operator-observability-and-benchmarks][5/5] Measure the 1,000-task warm path and report host, worker count and cache conditions"
+  title: Measure the warm catalog hashing path
   branch: operator-observability-and-benchmarks/warm-benchmark
-  parent: operator-observability-and-benchmarks/dashboard
+  parent: main
   purpose: Measure the 1,000-task warm path and report host, worker count and cache conditions.
   files:
   - benchmarks/
-  - src/arsenal/task_pipeline/reporting.py
+  - pyproject.toml
   - tests/test_warm_benchmark.py
   verify:
   - Run the warm benchmark and report throughput separately from fresh certification.

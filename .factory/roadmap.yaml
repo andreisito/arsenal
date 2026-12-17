@@ -5,12 +5,11 @@ milestones:
 - id: stage1-task-pipeline
   title: '[stage1][task-pipeline] Harbor task pipeline'
   status: IN_PROGRESS
-  purpose: Build the local pipeline that ingests, normalizes, certifies, publishes, and exports Harbor-compatible
-    tasks.
+  purpose: Prepare eligible Harbor task bundles and prove the native export works through execution and artifact inspection.
   required_stack:
     rule: Use the listed stack for the responsibilities this PR touches. Inspect the named parent’s existing modules, tests and dependency pins (pyproject.toml and uv.lock when present). Reuse its interfaces and versions. If the task requires a substitution or a pin change, explain the conflict before changing it.
     application: Python 3.12+ with uv and a committed lockfile, Typer CLI, Pydantic validation, YAML config and JSON exports.
-    execution: Finite local process with bounded asyncio workers. Use the pinned public Harbor Framework API and local Docker for certification.
+    execution: ARSENAL coordinates task preparation and catalog policy. Pinned Harbor 0.28.0 provisions Docker and executes certification trials and evaluation jobs.
     storage: SQLite WAL for metadata and checkpoints, local content-addressed files for bundle bytes.
     telemetry: OpenTelemetry instrumentation. The optional local Docker Compose profile uses the OTel Collector, Prometheus, Tempo and Grafana.
   execution:
@@ -36,7 +35,7 @@ milestones:
     issue: .factory/features/source-ingestion-and-provenance/issue.md
   - id: durable-pipeline-state
     title: Durable task lifecycle and resume
-    status: PLANNED
+    status: IN_PROGRESS
     depends_on:
     - source-ingestion-and-provenance
     likely_tech:
@@ -49,7 +48,7 @@ milestones:
     title: Immutable task normalization and hygiene
     status: DONE
     depends_on:
-    - durable-pipeline-state
+    - source-ingestion-and-provenance
     likely_tech:
     - Python
     - SHA-256
@@ -58,9 +57,10 @@ milestones:
     issue: .factory/features/task-normalization/issue.md
   - id: deterministic-certification
     title: Profile-based deterministic certification
-    status: PLANNED
+    status: IN_PROGRESS
     depends_on:
     - task-normalization
+    - durable-pipeline-state
     likely_tech:
     - Harbor Framework
     - Docker
@@ -70,7 +70,7 @@ milestones:
     issue: .factory/features/deterministic-certification/issue.md
   - id: catalog-publication-and-quarantine
     title: Immutable catalog publication and quarantine
-    status: PLANNED
+    status: IN_PROGRESS
     depends_on:
     - deterministic-certification
     likely_tech:
@@ -81,7 +81,7 @@ milestones:
     issue: .factory/features/catalog-publication-and-quarantine/issue.md
   - id: harbor-job-config-export
     title: Harbor-native evaluation configuration export
-    status: PLANNED
+    status: IN_PROGRESS
     depends_on:
     - catalog-publication-and-quarantine
     likely_tech:
@@ -90,9 +90,17 @@ milestones:
     - JSON
     feature: .factory/features/harbor-job-config-export/feature.md
     issue: .factory/features/harbor-job-config-export/issue.md
+  - id: harbor-native-pipeline
+    title: Native Harbor preparation and execution smoke test
+    status: IN_PROGRESS
+    depends_on:
+    - harbor-job-config-export
+    feature: .factory/features/harbor-native-pipeline/feature.md
+    issue: .factory/features/harbor-native-pipeline/issue.md
   - id: operator-observability-and-benchmarks
     title: Pipeline operations, telemetry, and scale evidence
-    status: PLANNED
+    status: IN_PROGRESS
+    gate: Optional pre-existing operations stack. The native execution smoke test and first operator UI do not depend on it.
     depends_on:
     - harbor-job-config-export
     likely_tech:
@@ -103,4 +111,31 @@ milestones:
     - Docker Compose
     feature: .factory/features/operator-observability-and-benchmarks/feature.md
     issue: .factory/features/operator-observability-and-benchmarks/issue.md
+- id: stage2-operator-platform
+  title: Local operator platform
+  status: PLANNED
+  purpose: Let an operator select eligible tasks, submit them through Harbor, and inspect rewards, failures, and provenance.
+  proposal:
+    audience: One local operator with an existing Docker runtime. Shared access and hosting remain open decisions.
+    sequence:
+    - id: run-inspection
+      after: harbor-native-pipeline
+      outcome: Show runs, job status, selected task hashes, rewards, execution errors, and provenance. Link directly to Harbor trial details and artifacts.
+      acceptance: A completed smoke job is visible with its oracle and nop results and their matching evidence and source revision.
+    - id: execution-hardening
+      after: harbor-native-pipeline
+      outcome: Bound resource use and artifact retention, restrict task execution and network access, keep secrets out of exports and artifacts, and verify backup and restore of SQLite and bundles.
+      acceptance: A run without an allowed source or execution policy is refused before launch and a restored workspace can trace a prior run to its bundle.
+    - id: catalog-selection
+      after: [run-inspection, execution-hardening]
+      outcome: Browse eligible catalog tasks, choose an allowed agent preset, preview the native JobConfig, and launch through the existing submission path.
+      acceptance: The operator can select a hash and open the resulting run. A hash quarantined after selection is rejected before submission.
+    - id: openenv-integration
+      after: catalog-selection
+      outcome: Evaluate one interactive training environment through OpenEnv and its documented Harbor integration.
+      acceptance: Choose a real workload requiring episode interaction, prove one episode and reward can be traced to the environment revision, and confirm Harbor evaluation still uses the native JobConfig.
+    decisions_open:
+    - Shared deployment and authentication model
+    - Runner isolation and resource limits for shared or less trusted workloads
+    - The first interactive or training workload that needs OpenEnv
 frontier: advisory
