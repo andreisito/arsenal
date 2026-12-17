@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Iterable
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from harbor.lint import lint_task
@@ -14,7 +15,7 @@ from arsenal.task_pipeline.normalization.hygiene import HygieneError, validate_t
 
 
 class HarborRuntime:
-    """Use the pinned Harbor APIs for dataset resolution and certification."""
+    """Use the pinned Harbor APIs for dataset resolution and trials."""
 
     def __init__(self, trials_dir: Path = Path("trials")):
         self.trials_dir = trials_dir.resolve()
@@ -53,16 +54,23 @@ class HarborRuntime:
     def run_oracle(self, task: Path) -> dict:
         return asyncio.run(self._run_trial("oracle", task))
 
-    async def _run_trial(self, agent: str, task: Path) -> dict:
+    def run_task(self, task: Path) -> dict:
+        # Trial configs and logs can contain credentials. Keep them in private scratch space.
+        with TemporaryDirectory(prefix="arsenal-harbor-") as directory:
+            trial = self._run_trial("oracle", task, trials_dir=Path(directory))
+            return asyncio.run(asyncio.wait_for(trial, timeout=300))
+
+    async def _run_trial(self, agent: str, task: Path, *, trials_dir: Path | None = None) -> dict:
+        trials_dir = trials_dir or self.trials_dir
         config = TrialConfig(
             task=TaskConfig(path=task.resolve()),
             agent=AgentConfig(name=agent),
-            trials_dir=self.trials_dir,
+            trials_dir=trials_dir,
             trial_name=f"{agent}-{uuid4().hex}",
         )
         trial = await Trial.create(config)
         result = await trial.run()
-        artifact = str(self.trials_dir / result.trial_name)
+        artifact = str(trials_dir / result.trial_name)
         exceptions = result.recorded_exceptions()
         if exceptions:
             return {"status": "ERROR", "error": exceptions[0].exception_type, "artifact": artifact}

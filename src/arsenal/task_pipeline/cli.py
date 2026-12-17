@@ -11,6 +11,7 @@ import typer
 from arsenal.task_pipeline.application.prepare import prepare_task
 from arsenal.task_pipeline.domain import load_source_config
 from arsenal.task_pipeline.certification import RuntimeRunner, certify
+from arsenal.task_pipeline.execution import execute
 from arsenal.task_pipeline.harbor.runtime import HarborRuntime
 from arsenal.task_pipeline.harbor.submission import submit_export
 from arsenal.task_pipeline.profiles import load_profiles, select_profile
@@ -202,3 +203,20 @@ def status(
         typer.echo(render_summary(summarize_run(state, run_id)))
     except ValueError as error:
         raise typer.BadParameter(str(error), param_hint="--run-id") from error
+
+
+@app.command("run")
+def run_command(
+    database: Annotated[Path, typer.Option("--database", exists=True, dir_okay=False)],
+    bundle_hash: Annotated[str, typer.Option("--bundle-hash")],
+    task: Annotated[str, typer.Option("--task", help="The catalog source task ID.")],
+    run_id: Annotated[str, typer.Option("--run-id", help="Reuse this ID to read its recorded result.")],
+) -> None:
+    """Run one published task with Harbor's oracle and print the recorded result."""
+    try:
+        record = execute(Catalog(database), bundle_hash, task, run_id, HarborRuntime())
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+    typer.echo(json.dumps(record, sort_keys=True))
+    if record["status"] != "PASS":
+        raise typer.Exit(1)

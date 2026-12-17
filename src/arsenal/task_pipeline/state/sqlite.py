@@ -89,6 +89,20 @@ class SQLiteState:
                     attempt_id TEXT REFERENCES stage_attempt(id),
                     recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
                 );
+                CREATE TABLE IF NOT EXISTS generic_execution (
+                    run_id TEXT PRIMARY KEY NOT NULL,
+                    bundle_hash TEXT NOT NULL,
+                    catalog_generation INTEGER NOT NULL,
+                    provider TEXT NOT NULL,
+                    dataset TEXT NOT NULL,
+                    revision TEXT NOT NULL,
+                    task_id TEXT NOT NULL,
+                    source_hash TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (status IN ('RUNNING', 'PASS', 'FAIL')),
+                    started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    finished_at TEXT,
+                    result_json TEXT
+                );
                 """
             )
             connection.execute("PRAGMA foreign_keys = OFF")
