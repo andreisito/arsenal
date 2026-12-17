@@ -19,7 +19,7 @@ stack:
   purpose: Create SQLite WAL schema and unique work keys.
   files:
   - src/arsenal/task_pipeline/state/sqlite.py
-  - src/arsenal/task_pipeline/domain.py
+  - src/arsenal/task_pipeline/state/__init__.py
   - tests/test_sqlite_schema.py
   verify:
   - Open a new and existing database and reject duplicate work keys.
@@ -36,14 +36,13 @@ stack:
   purpose: Commit stage evidence and transitions in one SQLite transaction.
   files:
   - src/arsenal/task_pipeline/state/sqlite.py
-  - src/arsenal/task_pipeline/application/ingest.py
   - tests/test_checkpoints.py
   verify:
   - Interrupt after inserting evidence but before commit. Reopen SQLite and confirm the stage is still pending and no new evidence row exists.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 - id: bounded-workers
-  end-state: "A restarted CLI drains pending work up to the configured concurrency limit and skips committed stages."
+  end-state: "A bounded worker pool drains pending work and skips committed stages. The CLI reports pending durable work."
   order: 3
   title: "[durable-pipeline-state][3/4] Drain pending work with a bounded asyncio pool and resume from checkpoints"
   branch: durable-pipeline-state/bounded-workers
@@ -53,11 +52,13 @@ stack:
   - src/arsenal/task_pipeline/workers.py
   - src/arsenal/task_pipeline/application/ingest.py
   - src/arsenal/task_pipeline/cli.py
+  - src/arsenal/task_pipeline/state/sqlite.py
   - tests/test_bounded_workers.py
+  - tests/test_resume_ingest.py
   verify:
   - Interrupt and restart ingestion, checking peak concurrency and completed work.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 - id: job-ownership
   end-state: "A second process is refused while a Harbor job has a live owner and can take ownership after that process exits."
   implementation_note: >-
@@ -69,12 +70,11 @@ stack:
   purpose: Guard each local Harbor job directory against concurrent resume.
   files:
   - src/arsenal/task_pipeline/state/ownership.py
-  - src/arsenal/task_pipeline/workers.py
   - tests/test_job_ownership.py
   verify:
   - Reject a second live owner and recover after the first owner exits.
   escalate: execution coordinator
-  status: PLANNED
+  status: DONE
 ---
 
 # Implementation contract

@@ -9,18 +9,29 @@ execution:
   delivery: joint Graphite review
   report: .factory/runs/<run-id>/STACK_REPORT.md
 stack:
+- id: eligibility-rules
+  order: 1
+  title: Define catalog eligibility and certification rules
+  branch: codex/catalog-eligibility-rules
+  parent: deterministic-certification/certify-command
+  purpose: Define which source uses and evidence qualify for catalog publication.
+  files:
+  - src/arsenal/task_pipeline/policy.py
+  verify:
+  - Assert evaluation and training permissions and reject incomplete certification evidence.
+  escalate: execution coordinator
+  status: DONE
 - id: catalog-policy
   end-state: "Selection can enforce each source's approved uses even when two sources supply identical bundle bytes."
   implementation_note: >-
     Two sources may supply identical bytes with different training permissions. Evaluate permission against the selected source.
-  order: 1
-  title: "[catalog-publication-and-quarantine][1/3] Record certified hashes and use permissions in SQLite"
+  order: 2
+  title: Record certified hashes and use permissions in SQLite
   branch: catalog-publication-and-quarantine/catalog-policy
-  parent: main
+  parent: codex/catalog-eligibility-rules
   purpose: Record certified hashes and use permissions in SQLite.
   files:
   - src/arsenal/task_pipeline/catalog.py
-  - src/arsenal/task_pipeline/policy.py
   - tests/test_catalog_policy.py
   verify:
   - Reject incomplete evidence and training selection without recorded approval.
@@ -30,8 +41,8 @@ stack:
   end-state: "Readers see a complete catalog snapshot, and retrying an interrupted publication restores the catalog without duplicating the bundle."
   implementation_note: >-
     Install the verified bundle before committing its visibility and generation together in SQLite.
-  order: 2
-  title: "[catalog-publication-and-quarantine][2/3] Publish verified bundles and derive an atomically replaced JSON catalog"
+  order: 3
+  title: Publish verified bundles and replace the JSON catalog atomically
   branch: catalog-publication-and-quarantine/atomic-publication
   parent: catalog-publication-and-quarantine/catalog-policy
   purpose: Publish verified bundles and derive an atomically replaced JSON catalog.
@@ -46,8 +57,8 @@ stack:
   status: PLANNED
 - id: quarantine
   end-state: "An operator can withdraw one defective hash from future selections and later reinstate it without affecting other versions."
-  order: 3
-  title: "[catalog-publication-and-quarantine][3/3] Record quarantine and reinstatement for one hash through Typer"
+  order: 4
+  title: Record quarantine and reinstatement for one hash through Typer
   branch: catalog-publication-and-quarantine/quarantine
   parent: catalog-publication-and-quarantine/atomic-publication
   purpose: Record quarantine and reinstatement for one hash through Typer.

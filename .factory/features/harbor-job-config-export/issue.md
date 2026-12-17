@@ -16,7 +16,7 @@ stack:
   order: 1
   title: "[harbor-job-config-export][1/3] Resolve eligible hashes and agent selections against one SQLite catalog snapshot"
   branch: harbor-job-config-export/matrix-selection
-  parent: main
+  parent: catalog-publication-and-quarantine/quarantine
   purpose: Resolve eligible hashes and agent selections against one SQLite catalog snapshot.
   files:
   - src/arsenal/task_pipeline/job_config.py
