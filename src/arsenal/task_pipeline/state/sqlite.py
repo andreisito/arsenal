@@ -6,7 +6,20 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+_TASK_SCHEMA = """
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    dataset TEXT NOT NULL,
+    revision TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    source_sha256 TEXT NOT NULL,
+    task_sha256 TEXT,
+    state TEXT NOT NULL DEFAULT 'PENDING',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (provider, dataset, revision, task_id)
+"""
 
 
 class SQLiteState:
@@ -32,7 +45,7 @@ class SQLiteState:
             if connection.execute("PRAGMA journal_mode = WAL").fetchone()[0].lower() != "wal":
                 raise RuntimeError("SQLite WAL is unavailable")
             connection.executescript(
-                """
+                f"""
                 CREATE TABLE IF NOT EXISTS schema_migration (
                     version INTEGER PRIMARY KEY,
                     applied_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -44,17 +57,7 @@ class SQLiteState:
                     created_at TEXT NOT NULL DEFAULT (datetime('now'))
                 );
                 CREATE TABLE IF NOT EXISTS task (
-                    id TEXT PRIMARY KEY,
-                    provider TEXT NOT NULL,
-                    dataset TEXT NOT NULL,
-                    revision TEXT NOT NULL,
-                    task_id TEXT NOT NULL,
-                    source_sha256 TEXT NOT NULL,
-                    task_sha256 TEXT,
-                    state TEXT NOT NULL DEFAULT 'PENDING',
-                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-                    UNIQUE (provider, dataset, revision, task_id),
-                    UNIQUE (source_sha256)
+                    {_TASK_SCHEMA}
                 );
                 CREATE TABLE IF NOT EXISTS work_item (
                     id TEXT PRIMARY KEY,
@@ -88,10 +91,20 @@ class SQLiteState:
                 );
                 """
             )
-            connection.execute(
-                "INSERT OR IGNORE INTO schema_migration(version) VALUES (?)", (SCHEMA_VERSION,)
-            )
-            connection.commit()
+            connection.execute("PRAGMA foreign_keys = OFF")
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                version = connection.execute("SELECT MAX(version) FROM schema_migration").fetchone()[0]
+                if version == 1:
+                    connection.execute(f"CREATE TABLE task_v2 ({_TASK_SCHEMA})")
+                    connection.execute("INSERT INTO task_v2 SELECT * FROM task")
+                    connection.execute("DROP TABLE task")
+                    connection.execute("ALTER TABLE task_v2 RENAME TO task")
+                    if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                        raise RuntimeError("task migration would leave invalid references")
+                connection.execute(
+                    "INSERT OR IGNORE INTO schema_migration(version) VALUES (?)", (SCHEMA_VERSION,)
+                )
 
     def create_run(self, run_id: str, worker_count: int = 4, status: str = "RUNNING") -> None:
         with self.connection() as connection:
