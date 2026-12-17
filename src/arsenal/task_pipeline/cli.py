@@ -1,8 +1,9 @@
+import asyncio
 import json
 from itertools import islice
 from pathlib import Path
 from typing import Annotated
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import harbor
 import typer
@@ -11,6 +12,7 @@ from arsenal.task_pipeline.application.prepare import prepare_task
 from arsenal.task_pipeline.domain import load_source_config
 from arsenal.task_pipeline.certification import RuntimeRunner, certify
 from arsenal.task_pipeline.harbor.runtime import HarborRuntime
+from arsenal.task_pipeline.harbor.submission import submit_export
 from arsenal.task_pipeline.profiles import load_profiles, select_profile
 from arsenal.task_pipeline.source_ingestion.harbor_hub import HarborHubAdapter
 from arsenal.task_pipeline.state.sqlite import EvidenceDatabase
@@ -169,3 +171,21 @@ def export(
     environment_config = json.loads(environment.read_text()) if environment else None
     config = build_job_config(selection, environment=environment_config, n_concurrent_trials=concurrency)
     typer.echo(write_export(destination, selection, config))
+
+
+@app.command("submit")
+def submit(
+    config: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    catalog: Annotated[Path, typer.Option("--catalog", exists=True, dir_okay=False)],
+    jobs_dir: Annotated[Path, typer.Option("--jobs-dir", file_okay=False)] = Path("jobs"),
+    run_id: Annotated[UUID | None, typer.Option("--run-id")] = None,
+) -> None:
+    """Run an exported native config with Harbor and keep its result and provenance."""
+    run_id = run_id or uuid4()
+    try:
+        result = asyncio.run(submit_export(config, Catalog(catalog), jobs_dir, run_id))
+    except (OSError, ValueError, RuntimeError) as error:
+        raise typer.BadParameter(str(error)) from error
+    typer.echo(jobs_dir.resolve() / str(run_id))
+    if result.stats.n_errored_trials:
+        raise typer.Exit(1)
