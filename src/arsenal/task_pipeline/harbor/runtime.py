@@ -6,6 +6,7 @@ from uuid import uuid4
 from harbor.lint import lint_task
 from harbor.models.job.config import DatasetConfig, JobConfig
 from harbor.models.trial.config import AgentConfig, TaskConfig, TrialConfig
+from harbor.tasks.client import TaskClient
 from harbor.trial.trial import Trial
 
 from arsenal.task_pipeline.domain import SourceDefinition
@@ -23,6 +24,14 @@ class HarborRuntime:
         # JobConfig is Harbor's public container for dataset resolution.
         JobConfig(datasets=[dataset])
         return asyncio.run(dataset.get_task_configs(disable_verification=True))
+
+    def materialize_task_config(self, task: TaskConfig) -> Path:
+        downloads = asyncio.run(TaskClient().download_tasks(
+            task_ids=[task.get_task_id()],
+            overwrite=task.overwrite,
+            output_dir=task.download_dir,
+        ))
+        return downloads.results[0].path
 
     def run_hygiene(self, task: Path) -> dict:
         try:
