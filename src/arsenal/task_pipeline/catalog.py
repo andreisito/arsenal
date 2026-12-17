@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -128,17 +128,23 @@ class Catalog:
                 result.append(entry)
         return result
 
-    def select_snapshot(self, bundle_hashes: list[str], use: str = "evaluation") -> tuple[int, list[dict[str, Any]]]:
+    def select_snapshot(
+        self, bundle_hashes: list[str], use: str = "evaluation",
+        *, connection: sqlite3.Connection | None = None,
+    ) -> tuple[int, list[dict[str, Any]]]:
         """Read the catalog generation and selected rows in one transaction."""
-        with self.connection() as connection:
-            rows = connection.execute(
+        context = self.connection() if connection is None else nullcontext(connection)
+        with context as snapshot:
+            if connection is None:
+                snapshot.execute("BEGIN")
+            rows = snapshot.execute(
                 "SELECT * FROM catalog_entry WHERE status = 'PUBLISHED' "
                 "AND bundle_hash IN ({}) ORDER BY bundle_hash, provider, dataset, revision, task_id".format(
                     ",".join("?" for _ in bundle_hashes)
                 ),
                 bundle_hashes,
             ).fetchall() if bundle_hashes else []
-            generation = connection.execute(
+            generation = snapshot.execute(
                 "SELECT COALESCE(MAX(generation), 0) FROM catalog_generation"
             ).fetchone()[0]
         selected = [

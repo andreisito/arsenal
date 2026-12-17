@@ -1,3 +1,4 @@
+import json
 from itertools import islice
 from pathlib import Path
 from typing import Annotated
@@ -8,6 +9,7 @@ import typer
 
 from arsenal.task_pipeline.domain import load_source_config
 from arsenal.task_pipeline.certification import RuntimeRunner, certify
+from arsenal.task_pipeline.execution import execute
 from arsenal.task_pipeline.harbor.runtime import HarborRuntime
 from arsenal.task_pipeline.profiles import load_profiles, select_profile
 from arsenal.task_pipeline.source_ingestion.harbor_hub import HarborHubAdapter
@@ -125,3 +127,20 @@ def reinstate(
 ) -> None:
     """Restore one quarantined bundle hash to future selections."""
     Catalog(database).reinstate(bundle_hash, actor, reason)
+
+
+@app.command("run")
+def run_command(
+    database: Annotated[Path, typer.Option("--database", exists=True, dir_okay=False)],
+    bundle_hash: Annotated[str, typer.Option("--bundle-hash")],
+    task: Annotated[str, typer.Option("--task", help="The catalog source task ID.")],
+    run_id: Annotated[str, typer.Option("--run-id", help="Reuse this ID to read its recorded result.")],
+) -> None:
+    """Run one published task with Harbor's oracle and print the recorded result."""
+    try:
+        record = execute(Catalog(database), bundle_hash, task, run_id, HarborRuntime())
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+    typer.echo(json.dumps(record, sort_keys=True))
+    if record["status"] != "PASS":
+        raise typer.Exit(1)
