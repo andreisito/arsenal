@@ -16,7 +16,7 @@ stack:
   order: 1
   title: "[deterministic-certification][1/4] Validate versioned YAML profiles and derive certification from required checks"
   branch: deterministic-certification/profile-rules
-  parent: main
+  parent: durable-pipeline-state/job-ownership
   purpose: Validate versioned YAML profiles and derive certification from required checks.
   files:
   - src/arsenal/task_pipeline/profiles.py
