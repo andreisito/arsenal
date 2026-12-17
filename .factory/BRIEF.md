@@ -28,7 +28,7 @@ Start each feature after its roadmap dependencies land. Follow the repository’
 
 Write each constraint once at the narrowest scope where it applies. Each feature issue requires one top-level `executor_context` covering its shared input, output and invariants in a few sentences. Write each PR title as an action: a verb and a concrete result. Use `verify` to describe an observable completion check. The factory schema requires `purpose` in the source plan; the worker brief omits it. Add an optional `implementation_note` to a PR only when omitting it could lead to an incorrect implementation despite meeting the title and completion check.
 
-Use the personal Desktop issue flow from the `software_factory` execution workflow. One issue gets one linked worktree, one visible Herdr Desktop tab, one worker and one Graphite stack. Each stack item remains a separate reviewable branch and PR in that same worktree.
+Use the personal Desktop issue flow from the `software_factory` execution workflow. One issue gets one linked worktree, one visible Herdr Desktop tab and one worker. Follow the [branch and pull request guidance](../AGENTS.md) when assigning the review branches.
 
 Setup and cleanup are coordinator-owned. The worker receives the issue contract once, uses the installed Herdr Desktop, Herdr Core and Graphite skills, and reports a human-readable result at `.factory/runs/<run-id>/STACK_REPORT.md`. The coordinator reads that report from its own tab and reconciles cleanup only after every PR in the issue has landed.
 

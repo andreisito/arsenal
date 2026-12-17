@@ -17,7 +17,7 @@ milestones:
     coordinator: software_factory Desktop issue flow
     worktree_scope: one worktree per issue
     worker_scope: one worker for the complete issue stack
-    stack_delivery: joint Graphite review with one branch per stack item
+    stack_delivery: Review branches follow the branch and pull request guidance in AGENTS.md.
     runtime_report: .factory/runs/<run-id>/STACK_REPORT.md
   features:
   - id: source-ingestion-and-provenance
