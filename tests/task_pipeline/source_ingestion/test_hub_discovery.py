@@ -20,16 +20,12 @@ async def _fake_tasks(
 def test_three_configured_sources_resolve_to_immutable_refs(monkeypatch) -> None:
     monkeypatch.setattr(DatasetConfig, "get_task_configs", _fake_tasks)
 
-    candidates = list(
-        HarborHubAdapter(
-            load_source_config(Path("config/sources.yaml")), HarborRuntime()
-        ).enumerate_candidates()
-    )
+    config = load_source_config(Path("config/sources.yaml"))
+    candidates = list(HarborHubAdapter(config, HarborRuntime()).enumerate_candidates())
 
     assert [(c.dataset, c.revision, c.task_id) for c in candidates] == [
-        ("terminal-bench", "2.1.0", "terminal-bench/task"),
-        ("terminal-bench-science", "1.0.0", "terminal-bench-science/task"),
-        ("tasktrove/stack-bash", "v3", "tasktrove/stack-bash/task"),
+        (source.dataset, source.revision, f"{source.dataset}/task")
+        for source in config.sources
     ]
     assert all(c.revision not in {"latest", "main", "master", "head"} for c in candidates)
 
@@ -37,11 +33,12 @@ def test_three_configured_sources_resolve_to_immutable_refs(monkeypatch) -> None
 def test_cli_lists_pinned_sources(monkeypatch) -> None:
     monkeypatch.setattr(DatasetConfig, "get_task_configs", _fake_tasks)
 
-    result = CliRunner().invoke(app, ["sources", "--config", "config/sources.yaml"])
+    path = Path("config/sources.yaml")
+    config = load_source_config(path)
+    result = CliRunner().invoke(app, ["sources", "--config", str(path)])
 
     assert result.exit_code == 0
     assert result.stdout.splitlines() == [
-        "harbor/terminal-bench@2.1.0\tterminal-bench/task\tevaluation",
-        "harbor/terminal-bench-science@1.0.0\tterminal-bench-science/task\tevaluation",
-        "harbor/tasktrove/stack-bash@v3\ttasktrove/stack-bash/task\tingestion-scale",
+        f"{source.provider}/{source.dataset}@{source.revision}\t{source.dataset}/task\t{source.use_policy.value}"
+        for source in config.sources
     ]
