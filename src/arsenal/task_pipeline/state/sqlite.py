@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -155,6 +156,60 @@ class SQLiteState:
             row = connection.execute("SELECT * FROM work_item WHERE work_key = ?", (work_key,)).fetchone()
             assert row is not None
             return row
+
+    def begin_attempt(self, work_item_id: str, attempt_id: str) -> sqlite3.Row:
+        """Create the next attempt and mark work running in one transaction."""
+        with self.connection() as connection:
+            work = connection.execute("SELECT * FROM work_item WHERE id = ?", (work_item_id,)).fetchone()
+            if work is None:
+                raise ValueError(f"unknown work item: {work_item_id}")
+            if work["state"] == "COMPLETED":
+                return connection.execute(
+                    "SELECT * FROM stage_attempt WHERE work_item_id = ? ORDER BY attempt DESC LIMIT 1",
+                    (work_item_id,),
+                ).fetchone()
+            number = connection.execute(
+                "SELECT COALESCE(MAX(attempt), 0) + 1 FROM stage_attempt WHERE work_item_id = ?",
+                (work_item_id,),
+            ).fetchone()[0]
+            connection.execute(
+                "INSERT INTO stage_attempt(id, work_item_id, attempt, status) VALUES (?, ?, ?, 'RUNNING')",
+                (attempt_id, work_item_id, number),
+            )
+            connection.execute("UPDATE work_item SET state = 'RUNNING' WHERE id = ?", (work_item_id,))
+            connection.execute(
+                "INSERT INTO transition(work_item_id, from_state, to_state, attempt_id) VALUES (?, ?, 'RUNNING', ?)",
+                (work_item_id, work["state"], attempt_id),
+            )
+            connection.commit()
+            return connection.execute("SELECT * FROM stage_attempt WHERE id = ?", (attempt_id,)).fetchone()
+
+    def commit_stage(
+        self, work_item_id: str, attempt_id: str, evidence: dict, *, state: str = "COMPLETED"
+    ) -> None:
+        """Persist evidence and its state transition atomically."""
+        with self.connection() as connection:
+            work = connection.execute("SELECT state FROM work_item WHERE id = ?", (work_item_id,)).fetchone()
+            attempt = connection.execute(
+                "SELECT status FROM stage_attempt WHERE id = ? AND work_item_id = ?",
+                (attempt_id, work_item_id),
+            ).fetchone()
+            if work is None or attempt is None:
+                raise ValueError("unknown work item or attempt")
+            connection.execute(
+                "UPDATE stage_attempt SET status = ?, evidence_json = ?, finished_at = datetime('now') WHERE id = ?",
+                (state, json.dumps(evidence, sort_keys=True), attempt_id),
+            )
+            connection.execute("UPDATE work_item SET state = ? WHERE id = ?", (state, work_item_id))
+            connection.execute(
+                "INSERT INTO transition(work_item_id, from_state, to_state, attempt_id) VALUES (?, ?, ?, ?)",
+                (work_item_id, work["state"], state, attempt_id),
+            )
+            connection.commit()
+
+    def pending_work(self) -> list[sqlite3.Row]:
+        with self.connection() as connection:
+            return list(connection.execute("SELECT * FROM work_item WHERE state != 'COMPLETED' ORDER BY created_at, id"))
 
 
 __all__ = ["SQLiteState"]
