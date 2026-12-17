@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+
+SCHEMA_VERSION = 1
+
+
+class SQLiteState:
+    """Durable identity, checkpoint, and transition history for one pipeline."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+
+    @contextmanager
+    def connection(self) -> Iterator[sqlite3.Connection]:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(self.path, timeout=5)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 5000")
+        try:
+            yield connection
+        finally:
+            connection.close()
+
+    def initialize(self) -> None:
+        with self.connection() as connection:
+            if connection.execute("PRAGMA journal_mode = WAL").fetchone()[0].lower() != "wal":
+                raise RuntimeError("SQLite WAL is unavailable")
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migration (
+                    version INTEGER PRIMARY KEY,
+                    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                CREATE TABLE IF NOT EXISTS pipeline_run (
+                    id TEXT PRIMARY KEY,
+                    worker_count INTEGER NOT NULL CHECK (worker_count > 0),
+                    status TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                CREATE TABLE IF NOT EXISTS task (
+                    id TEXT PRIMARY KEY,
+                    provider TEXT NOT NULL,
+                    dataset TEXT NOT NULL,
+                    revision TEXT NOT NULL,
+                    task_id TEXT NOT NULL,
+                    source_sha256 TEXT NOT NULL,
+                    task_sha256 TEXT,
+                    state TEXT NOT NULL DEFAULT 'PENDING',
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    UNIQUE (provider, dataset, revision, task_id),
+                    UNIQUE (source_sha256)
+                );
+                CREATE TABLE IF NOT EXISTS work_item (
+                    id TEXT PRIMARY KEY,
+                    task_id TEXT NOT NULL REFERENCES task(id),
+                    task_hash TEXT NOT NULL,
+                    work_key TEXT NOT NULL UNIQUE,
+                    stage TEXT NOT NULL,
+                    implementation_version TEXT NOT NULL,
+                    profile_version TEXT,
+                    state TEXT NOT NULL DEFAULT 'PENDING',
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    UNIQUE (task_hash, stage, implementation_version, profile_version)
+                );
+                CREATE TABLE IF NOT EXISTS stage_attempt (
+                    id TEXT PRIMARY KEY,
+                    work_item_id TEXT NOT NULL REFERENCES work_item(id),
+                    attempt INTEGER NOT NULL CHECK (attempt > 0),
+                    status TEXT NOT NULL,
+                    evidence_json TEXT,
+                    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    finished_at TEXT,
+                    UNIQUE (work_item_id, attempt)
+                );
+                CREATE TABLE IF NOT EXISTS transition (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    work_item_id TEXT NOT NULL REFERENCES work_item(id),
+                    from_state TEXT,
+                    to_state TEXT NOT NULL,
+                    attempt_id TEXT REFERENCES stage_attempt(id),
+                    recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                """
+            )
+            connection.execute(
+                "INSERT OR IGNORE INTO schema_migration(version) VALUES (?)", (SCHEMA_VERSION,)
+            )
+            connection.commit()
+
+    def create_run(self, run_id: str, worker_count: int = 4, status: str = "RUNNING") -> None:
+        with self.connection() as connection:
+            connection.execute(
+                "INSERT INTO pipeline_run(id, worker_count, status) VALUES (?, ?, ?)",
+                (run_id, worker_count, status),
+            )
+            connection.commit()
+
+    def register_task(
+        self,
+        task_id: str,
+        *,
+        provider: str,
+        dataset: str,
+        revision: str,
+        source_task_id: str,
+        source_sha256: str,
+        task_sha256: str | None = None,
+    ) -> sqlite3.Row:
+        with self.connection() as connection:
+            connection.execute(
+                """INSERT INTO task(id, provider, dataset, revision, task_id, source_sha256, task_sha256)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(provider, dataset, revision, task_id) DO NOTHING""",
+                (task_id, provider, dataset, revision, source_task_id, source_sha256, task_sha256),
+            )
+            connection.commit()
+            row = connection.execute(
+                "SELECT * FROM task WHERE provider = ? AND dataset = ? AND revision = ? AND task_id = ?",
+                (provider, dataset, revision, source_task_id),
+            ).fetchone()
+            assert row is not None
+            return row
+
+    def get_or_create_work(
+        self,
+        work_id: str,
+        task_id: str,
+        *,
+        task_hash: str | None = None,
+        stage: str,
+        implementation_version: str,
+        profile_version: str | None = None,
+    ) -> sqlite3.Row:
+        with self.connection() as connection:
+            if task_hash is None:
+                task = connection.execute(
+                    "SELECT task_sha256, source_sha256 FROM task WHERE id = ?", (task_id,)
+                ).fetchone()
+                if task is None:
+                    raise ValueError(f"unknown task: {task_id}")
+                task_hash = task["task_sha256"] or task["source_sha256"]
+            work_key = ":".join(filter(None, (task_hash, stage, implementation_version, profile_version)))
+            connection.execute(
+                """INSERT OR IGNORE INTO work_item
+                (id, task_id, task_hash, work_key, stage, implementation_version, profile_version)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (work_id, task_id, task_hash, work_key, stage, implementation_version, profile_version),
+            )
+            connection.commit()
+            row = connection.execute("SELECT * FROM work_item WHERE work_key = ?", (work_key,)).fetchone()
+            assert row is not None
+            return row
+
+
+__all__ = ["SQLiteState"]
